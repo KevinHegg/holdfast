@@ -300,7 +300,7 @@ class Holdfast extends Phaser.Scene {
   update(time, delta) {
     if (!panel.hidden) return;
     if (sim && !done) {
-      const dt = delta / 1000,
+      const dt = Math.min(1, delta / 1000),
         slow = Math.min(dt, Math.max(0, 1 - elapsed));
       elapsed += dt;
       acc += (dt - 0.65 * slow) * rate;
@@ -341,6 +341,8 @@ new Phaser.Game({
   height: 960,
   scene: Holdfast,
   banner: false,
+  // Preserve real elapsed time even when a frame takes longer than 200 ms.
+  fps: { smoothStep: false },
   audio: { noAudio: true },
   input: { mouse: false, touch: false, keyboard: false },
 });
