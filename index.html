@@ -12,7 +12,8 @@
     <main>
       <header>
         <div id="brand"><i></i>Holdfast</div>
-        <button id="reset" aria-label="Reset level">↻</button
+        <button id="levels">‹ Levels</button
+        ><button id="reset" aria-label="Reset level">↻</button
         ><button id="help" aria-label="How to play">?</button>
       </header>
       <section id="scene"></section>
@@ -26,10 +27,16 @@
       <div id="hint"></div>
       <footer>
         <div id="instruction"></div>
+        <div id="lesson"></div>
         <div id="tray"></div>
         <div id="actions">
           <button id="release"><span>▶</span> Release</button>
         </div>
+        <div id="playback" class="pair" hidden>
+          <button id="speed">4× Faster</button
+          ><button id="skip">Skip to result →</button>
+        </div>
+        <button class="primary" id="results" hidden>Show results</button>
         <div id="edit" hidden>
           <button id="remove">Remove</button
           ><button id="left" aria-label="Rotate left">↶</button

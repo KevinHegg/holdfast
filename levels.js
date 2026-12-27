@@ -1,99 +1,123 @@
-const wood = (x, y, w, h = 18, opts = {}) => ({ x, y, w, h, ...opts });
-const pier = (x, top, w) =>
-  wood(x, (top + 470) / 2, w, 470 - top, { fixed: true });
+// Coordinates are local to a 192px bay. The center truss occupies x=192..208.
+const board = (x, y, w, h = 16, extra = {}) => ({ x, y, w, h, ...extra });
+const shelf = (x, y, w) => board(x, y + 8, w, 16, { fixed: true });
+const sockets = (width, top) => [
+  shelf(width / 2, top, width),
+  shelf(192 - width / 2, top, width),
+];
 const flock = (y, ...xs) => xs.map((x) => ({ x, y, r: 16, pip: true }));
-const wheel = (x) => ({ x, y: 324, r: 24, wheel: true, vx: 140 });
+const brittle = (x, y, w) => board(x, y, w, 12, { fragile: true, fixed: true });
+const deck = (y, xs, extra = {}) => [
+  board(96, y, 146, 16, extra),
+  ...flock(y - 24, ...xs),
+];
+const three = [52, 96, 140],
+  four = [39, 77, 115, 153];
+function stage(name, seed, left, right, hazard = {}) {
+  return {
+    name,
+    seed,
+    parts: [...left, ...right.map((p) => ({ ...p, x: p.x + 208 }))],
+    ...hazard,
+  };
+}
 export const levels = [
-  {
-    name: "Tipping Tower",
-    seed: 41,
-    parts: [
-      pier(162, 346, 64),
-      wood(211, 335, 196, 22),
-      wood(181, 284, 28, 80),
-      wood(253, 284, 28, 80),
-      wood(221, 234, 228, 20),
-      wood(250, 187, 40, 74),
-      wood(249, 140, 134, 20),
-      ...flock(114, 212, 251, 290),
-      ...flock(208, 136, 179),
-      ...flock(308, 289),
+  stage(
+    "Splinter Steps",
+    41,
+    [brittle(96, 150, 148), ...flock(128, ...three), ...sockets(38, 237)],
+    [brittle(96, 222, 154), ...flock(200, ...four), ...sockets(15, 306)],
+  ),
+  stage(
+    "Ice Run",
+    67,
+    [
+      ...deck(133, three, { ice: true, vx: 45 }),
+      brittle(96, 147, 148),
+      ...sockets(15, 193),
     ],
-  },
-  {
-    name: "Snapping Bridge",
-    seed: 67,
-    parts: [
-      pier(42, 250, 64),
-      pier(358, 250, 64),
-      wood(111, 240, 176, 20),
-      wood(289, 240, 176, 20),
-      ...flock(214, 51, 100, 149, 187, 229, 277, 346),
+    [
+      ...deck(278, four),
+      { x: 52, y: 305, r: 19, wheel: true },
+      { x: 140, y: 305, r: 19, wheel: true },
+      brittle(96, 330, 142),
     ],
-  },
-  {
-    name: "Rolling Scaffold",
-    seed: 93,
-    parts: [
-      pier(137, 348, 170),
-      wheel(103),
-      wheel(217),
-      wood(160, 290, 202, 20, { vx: 140 }),
-      wood(102, 236, 22, 88),
-      wood(218, 236, 22, 88),
-      wood(160, 182, 202, 20),
-      ...flock(156, 82, 131, 184, 237),
-      ...flock(264, 137, 182),
+    { rise: 106, delay: 216 },
+  ),
+  stage(
+    "Rockfall",
+    93,
+    [
+      shelf(26, 121, 52),
+      { r: 20, x: 28, y: 101, rock: true, drop: 156 },
+      brittle(109, 244, 144),
+      ...flock(222, 60, 104, 148),
+      ...sockets(38, 276),
     ],
-  },
-  {
-    name: "Collapsing Arch",
-    seed: 117,
-    parts: [
-      pier(65, 344, 62),
-      pier(335, 344, 62),
-      wood(88, 285, 44, 118),
-      wood(312, 285, 44, 118),
-      wood(120, 216, 124, 20),
-      wood(280, 216, 124, 20),
-      wood(161, 176, 38, 60),
-      wood(239, 176, 38, 60),
-      wood(200, 136, 148, 20),
-      ...flock(110, 151, 200, 249),
-      ...flock(190, 80, 121, 279, 320),
+    [...deck(167, four), brittle(96, 181, 150), ...sockets(15, 232)],
+  ),
+  stage(
+    "The High Tide",
+    117,
+    [
+      ...deck(146, three),
+      board(58, 187, 18, 66),
+      board(134, 187, 18, 66),
+      brittle(96, 226, 152),
+      ...sockets(18, 265),
     ],
-  },
-  {
-    name: "Just in Time",
-    seed: 173,
-    hint: "Lift the low deck before the sweep at 3s.",
-    parts: [
-      pier(76, 240, 52),
-      wood(125, 230, 178, 20),
-      ...flock(204, 62, 108, 155, 194),
-      wood(258, 382, 164, 20),
-      ...flock(356, 197, 238, 279, 320),
-      wood(33, 365, 56, 54, { sweep: true }),
+    [
+      brittle(96, 139, 150),
+      ...flock(117, ...four),
+      board(96, 210, 120, 12, { ice: true, vx: -35 }),
+      ...sockets(36, 257),
     ],
-  },
+    { rise: 133, delay: 180 },
+  ),
+  stage(
+    "Against the Clock",
+    173,
+    [
+      ...deck(136, four, { ice: true, vx: 55 }),
+      brittle(96, 150, 146),
+      ...sockets(16, 209),
+    ],
+    [
+      board(96, 354, 150),
+      ...sockets(34, 362).map((p) => ({ ...p, latch: true })),
+      ...flock(330, 39, 153),
+      brittle(96, 157, 92),
+      ...flock(135, 77, 115),
+      board(10, 334, 18, 48, { sweep: true, delay: 360 }),
+    ],
+  ),
 ];
 export const sizes = {
   Plank: [124, 18],
-  Beam: [198, 10],
+  Beam: [176, 10],
   Boulder: [44, 44],
   Balloon: [34, 42],
   Jack: [112, 18],
 };
 export const plans = [
-  [["Plank", 270, 355]],
-  [["Beam", 200, 255]],
-  [["Plank", 272, 286, 90]],
   [
-    ["Plank", 145, 288, 90],
-    ["Beam", 255, 325, 90],
+    ["Plank", 96, 228],
+    ["Beam", 304, 301],
   ],
   [
-    ["Plank", 167, 249],
-    ["Jack", 258, 401],
+    ["Beam", 96, 188],
+    ["Balloon", 230, 282],
+  ],
+  [
+    ["Jack", 96, 267],
+    ["Beam", 304, 227],
+  ],
+  [
+    ["Beam", 96, 260],
+    ["Plank", 304, 248],
+  ],
+  [
+    ["Beam", 96, 204],
+    ["Jack", 304, 371],
   ],
 ];

@@ -162,54 +162,103 @@ export function landscape() {
     box(rand() * 400, rand() * 480, 1, 1, 0, i % 2 ? "#fff8d82a" : "#5731370b");
   return canvas;
 }
-function chick(i, t, mood) {
+function chick(i, t, mood, damage = 0) {
   const c = palette[i % 8],
     panic = mood === "panic",
     dizzy = mood === "dizzy",
-    happy = mood === "saved";
-  const wave = Math.sin(t * 4 + i * 1.75);
+    happy = mood === "saved",
+    wave = Math.sin(t * 4 + i * 1.75);
   g.save();
-  g.translate(0, happy ? -Math.abs(wave) * 5 : 0);
-  g.rotate(dizzy ? 0.22 : wave * (panic ? 0.14 : 0.055));
-  for (const side of [-1, 1]) {
-    oval(side * 7, 14, 4.6, 2.6, "#f3a33b", ink, 1.3);
+  g.translate(0, happy ? -Math.abs(wave) * 4 : 0);
+  g.rotate(dizzy ? 0.22 : wave * (panic ? 0.16 : 0.052));
+  for (const side of [-1, 1])
     oval(
-      side * (happy || panic ? 17 : 14),
-      happy ? -6 : panic ? Math.sin(t * 32) * 6 : 5,
+      side * 7,
+      14.8,
       4,
-      7,
-      c,
+      2.4,
+      "#f7aa46",
       ink,
-      1.5,
-      side * (happy ? 0.85 : panic ? 1.3 : -0.5),
+      1.3,
+      side * (panic ? wave : 0),
     );
-  }
-  g.beginPath();
-  g.moveTo(0, -17);
-  g.bezierCurveTo(18, -17, 25, 16, 0, 15);
-  g.bezierCurveTo(-25, 16, -18, -17, 0, -17);
-  fill(c, ink, 1.8);
-  oval(0, 8, 10, 6, "#fffbdf75");
-  oval(-3, -18, 2.3, 5, c, ink, 1.3, -0.7);
-  oval(2, -18, 2.2, 4.5, c, ink, 1.3, 0.55);
+  // A colored hatchling peeking out of a jagged porcelain cup.
+  oval(0, -3, 13.6, 14, c, ink, 1.7);
   for (const side of [-1, 1]) {
-    const x = side * 6;
-    oval(x * 1.7, 4, 3, 1.8, "#ee737599");
+    const x = side * 5.7;
+    oval(side * 9.2, 1, 2.6, 1.5, "#f47f857d");
     if (dizzy) {
       const pts = [];
-      for (let a = 0; a < 13; a += 0.35)
-        pts.push(x + a * 0.28 * Math.cos(a), -2 + a * 0.28 * Math.sin(a));
-      path(pts, null, ink, 1.25);
-    } else if (happy || (!panic && (t + i * 0.7) % 4 < 0.13))
-      path([x - 2.8, -1, x, -4, x + 2.8, -1], null, ink, 1.8);
+      for (let a = 0; a < 14; a += 0.38)
+        pts.push(x + a * 0.31 * Math.cos(a), -4 + a * 0.31 * Math.sin(a));
+      path(pts, null, "#391f42", 1.45);
+    } else if (happy || (!panic && (t + i * 0.7) % 4 < 0.12))
+      path([x - 3, -3, x, -6, x + 3, -3], null, ink, 2);
     else {
-      if (panic) oval(x, -2, 5, 6, "white", ink, 1);
-      oval(x, -2, panic ? 2.5 : 3.1, 4, "#392735");
-      oval(x - 1, -3.5, 1.1, 1.3, "white");
+      oval(x, -4, panic ? 4.9 : 3.6, panic ? 5.8 : 4.5, ink);
+      oval(x - 1.1, -5.6, 1.25, 1.42, "white");
     }
   }
-  if (panic || happy) oval(0, 4, 2.8, 3, "#ad4943", ink, 1);
-  path([-3, 2, 0, 0, 3, 2, 0, 4, -3, 2], "#ffa636", "#985224", 0.9);
+  if (happy || panic) oval(0, 0.7, happy ? 3 : 1.9, 2.4, "#a74756", ink, 1);
+  else path([-1.8, 0, 0, 1.1, 1.8, 0], null, ink, 1.35);
+  const shell = dizzy ? "#ecd4b8" : "#fffef2";
+  g.beginPath();
+  g.moveTo(-15, 2);
+  g.quadraticCurveTo(-15, 16, 0, 16);
+  g.quadraticCurveTo(15, 16, 15, 2);
+  for (const [x, y] of [
+    [9, 6],
+    [5, 2],
+    [0, 6],
+    [-5, 3],
+    [-10, 6],
+    [-15, 2],
+  ])
+    g.lineTo(x, y);
+  fill(shell, ink, 1.7);
+  path([-10, 9, -7, 12, 0, 13, 7, 11], null, "#e6cda9", 1.8);
+  g.save();
+  g.translate(-1, -13 - (happy ? 3 : 0));
+  g.rotate(dizzy ? 0.52 : -0.19);
+  g.beginPath();
+  g.moveTo(-11, 2);
+  g.bezierCurveTo(-10, -10, 9, -11, 11, 2);
+  for (const [x, y] of [
+    [6, -1],
+    [3, 3],
+    [-1, 0],
+    [-5, 3],
+    [-8, 0],
+    [-11, 2],
+  ])
+    g.lineTo(x, y);
+  fill(shell, ink, 1.6);
+  oval(-4, -3, 2.1, 1.1, "#f4c783");
+  oval(1, -5, 1, 1, "#edaf85");
+  if (dizzy || (damage >= 2 && !happy))
+    path([3, -7, 0, -4, 4, -3, 2, 1], null, ink, 1.45);
+  g.restore();
+  if (dizzy || (damage && !happy)) {
+    path([-6, 4, -3, 8, -7, 9, -3, 15], null, ink, dizzy ? 2 : 1.3);
+    if (dizzy || damage === 3) path([8, 5, 4, 10, 8, 12], null, ink, 1.6);
+  }
+  if (dizzy) {
+    g.save();
+    g.translate(6, 10);
+    g.rotate(-0.6);
+    box(-7, -3.3, 14, 6.6, 2, "#f6a476", ink, 1.2);
+    box(-2, -2, 4, 4, 1, "#ffecce");
+    g.restore();
+  } else if (happy) {
+    for (const x of [-17, 16])
+      path(
+        [x, -13, x, -23, x, -18, x - 4, -18, x + 4, -18],
+        null,
+        "#fffde7",
+        2.5,
+      );
+    oval(-9, 8, 2, 1, "white");
+  }
   g.restore();
 }
 function piece(p) {
@@ -233,10 +282,10 @@ function piece(p) {
       oval(13, 2, 2, 2, "#615e77");
     }
   } else if (p.sweep) {
-    box(-28, -27, 56, 54, 6, "#b74046", ink);
-    for (let x = -14; x < 17; x += 14)
+    box(-w / 2, -h / 2, w, h, 6, "#b74046", ink);
+    for (let x = 0; x < 1; x++)
       path([x - 4, -9, x + 3, 0, x - 4, 9], null, cream, 4);
-  } else if (p.fixed && !type) {
+  } else if (p.fixed && !type && !p.fragile) {
     box(-w / 2, -h / 2, w, h, 5, "#a09895", ink, 2);
     for (let y = -h / 2; y < h / 2 - 10; y += 26) {
       box(-w / 2, y, w, 25, 5, "#bcb2a5", "#796566", 1.5);
@@ -303,7 +352,8 @@ export function icon(canvas, p, i, mood) {
   g = surface(canvas, 64, 54);
   g.translate(32, 27);
   if (!p) {
-    g.scale(1.18, 1.18);
+    g.scale(1.04, 1.04);
+    g.translate(0, 3);
     chick(i, 1, mood);
     return;
   }
@@ -319,7 +369,7 @@ export function icon(canvas, p, i, mood) {
 }
 function badge(x, y, label) {
   g.save();
-  g.translate(Math.max(32, Math.min(368, x)), y);
+  g.translate(Math.max(32, Math.min(368, x)), Math.min(466, Math.max(78, y)));
   box(-29, -10, 58, 20, 10, "#633951");
   g.fillStyle = cream;
   g.font = "600 12px Fredoka";
@@ -331,26 +381,182 @@ export function handle(p) {
   const theta = (p.a * Math.PI) / 180;
   const x = 52 * Math.sin(theta),
     y = -52 * Math.cos(theta);
+  if (p.jack && p.y - y < 452 && p.y - y > 20 && p.x - x > 18 && p.x - x < 382)
+    return [p.x - x, p.y - y];
   const side =
     p.x + x < 19 || p.x + x > 381 || p.y + y > 452 || p.y + y < 20 ? -1 : 1;
   return [p.x + x * side, p.y + y * side];
 }
-export function paint(ctx, bg, items, balloon, t, sim, selected, ok) {
+function dust(x, y, t, amount = 5) {
+  for (let i = 0; i < amount; i++) {
+    const u = (t + i * 0.351) % 1;
+    oval(
+      x + Math.sin(i * 43 + 1) * u * 21,
+      y + u * 24,
+      1 + u * 2,
+      1 + u * 2,
+      "rgba(255,247,200," + (1 - u) + ")",
+    );
+  }
+}
+function stress(p, t) {
+  const u = Math.min(1.35, p.stress || 0),
+    weak = p.fragile;
+  const root =
+    p.bolts === 1 ? p.ends.find((e) => e.target).dir * p.w * 0.39 : 0;
+  if (!weak && u < 0.3) return;
+  g.save();
+  g.translate(root, 0);
+  if (u > 0.3)
+    oval(0, 0, 16, 4, "rgba(255,249,205," + Math.min(0.88, u * 0.65) + ")");
+  path([-6, -p.h / 2, -1, -2, -5, 1, 2, p.h / 2], null, "#783e37", 1.6);
+  path([-4, 1, -13, 2], null, "#713934", 1.2);
+  if (u > 0.55 || weak) {
+    path([3, 3, 12, -4, 7, -2, 15, -10], null, "#ffeaab", 2);
+    dust(1, 4, t * 1.8, 7);
+  }
+  g.restore();
+}
+function brace(p, t, ok, active) {
+  const u = Math.min(1.5, p.stress || 0),
+    h = p.h / 2,
+    w = p.w / 2;
+  const sag = Math.min(11, Math.sqrt(u) * 6);
+  const start = p.ends[0].target ? 0 : sag,
+    end = p.ends[1].target ? 0 : sag;
+  const curve = (dy) =>
+    g.quadraticCurveTo(0, sag * (p.bolts === 2 ? 1.7 : 0.45) + dy, w, end + dy);
+  g.beginPath();
+  g.moveTo(-w, start - h);
+  curve(-h);
+  g.lineTo(w, end + h);
+  g.quadraticCurveTo(0, sag * (p.bolts === 2 ? 1.7 : 0.45) + h, -w, start + h);
+  g.closePath();
+  fill(u > 0.8 ? "#ffd790" : "#59bcaa", active && !ok ? "#c63526" : ink, 2);
+  g.beginPath();
+  g.moveTo(-w, start - h + 3);
+  curve(-h + 3);
+  fill(null, "#c3f4c5", 1.8);
+  g.save();
+  g.translate(0, p.bolts === 1 ? 0 : sag * 0.8);
+  stress(p, t);
+  g.restore();
+  for (const e of p.ends) {
+    if (!active && !e.target) continue;
+    const x = e.dir * (w - 6),
+      y = e.target ? 0 : sag;
+    const attached = e.target && ok;
+    oval(x, y, 7, 7, attached ? "#19864c" : "#c83f32", "#fffce7", 1.6);
+    if (attached) {
+      path([x - 3, y - 1, x - 1, y + 2, x + 4, y - 3], null, "white", 1.9);
+    } else path([x - 3, y - 3, x + 3, y + 3], null, "white", 2);
+    if (!attached) path([x - 3, y + 3, x + 3, y - 3], null, "white", 2);
+  }
+}
+function beads(p, tick) {
+  const u = (tick - p.broken) / 60;
+  if (u >= 1) return;
+  g.save();
+  g.translate(p.x, p.y);
+  g.rotate(p.angle || 0);
+  g.globalAlpha = 1 - u;
+  for (const d of [-1, 1]) {
+    g.save();
+    g.translate(d * (p.w / 4 + u * 12), 120 * u * u);
+    g.rotate(d * -u * 1.4);
+    box(
+      -p.w / 4,
+      -p.h / 2,
+      p.w / 2 - 3,
+      p.h,
+      3,
+      p.brace ? "#69bdac" : "#e2a163",
+      wood,
+    );
+    g.restore();
+  }
+  dust(0, 0, u, 15);
+  g.restore();
+}
+function backdrop(items) {
+  // Truss and outer posts define the independent work areas.
+  for (const x of [0, 200, 400]) {
+    box(x - 7, 71, 14, 354, 5, "#ad7952", "#764e41", 2);
+    for (let y = 78; y < 416; y += 23) {
+      path([x - 5, y + 15, x + 5, y], null, "#f5c37f", 3);
+      oval(x, y, 2, 2, "#f7de99", wood, 1);
+    }
+  }
+  for (const p of items.filter((p) => p.fragile && !p.broken)) {
+    const cx = p.x < 200 ? 96 : 304;
+    for (const d of [-1, 1]) {
+      const a = cx + d * 92,
+        b = p.x + d * (p.w / 2 - 5);
+      path([a, p.y - 58, b, p.y], null, wood, 3);
+      path([a, p.y - 58, b, p.y], null, "#fde3ab", 1.5);
+      oval(a, p.y - 58, 3, 3, "#ffe685", wood);
+    }
+  }
+}
+export function paint(ctx, bg, items, balloon, t, sim, selected, ok, level) {
   g = ctx;
+  g.clearRect(0, 0, 400, 480);
   g.drawImage(bg, 0, 0, 400, 480);
+  const tick = sim?.tick || 0,
+    line = sim?.line ?? 412;
+  backdrop(items);
+  if (level.rise) {
+    if (line < 412) {
+      box(6, 426, 90, 42, 6, "#ffce5e");
+      path([15, 458, 39, 438, 46, 446, 77, 439], null, "#edaf40", 3);
+    }
+    const high = 412 - level.rise;
+    if (tick < level.delay + 144) {
+      g.setLineDash([6, 5]);
+      path([0, high, 400, high], null, "#9b622a", 2);
+      g.setLineDash([]);
+    }
+    if (line < 412) {
+      box(0, line, 400, 413 - line, 0, "#ffcd61");
+      for (let j = 0; j < 170; j++) {
+        const y = line + ((j * 31) % (413 - line)),
+          x = (j * 73) % 400;
+        path([x, y, x + 7, y + 4], null, j % 2 ? "#ffe79c" : "#eab24d", 3);
+      }
+      path([0, line, 400, line], null, "#98632d", 2);
+    }
+  }
   let i = 0;
-  for (const p of items) {
+  for (const p of [
+    ...items.filter((p) => !p.pip),
+    ...items.filter((p) => p.pip),
+  ]) {
+    if (p.broken) {
+      beads(p, tick);
+      continue;
+    }
     g.save();
     g.translate(p.x, p.y);
-    if (!p.pip) g.rotate(p.angle ?? ((p.a || 0) * Math.PI) / 180);
+    if (!p.pip)
+      g.rotate(
+        (p.angle ?? ((p.a || 0) * Math.PI) / 180) +
+          (!sim && p.fragile ? 0.014 * Math.sin(t * 9 + p.x) : 0),
+      );
     if (p.jack) {
+      if (!sim) {
+        g.save();
+        g.globalAlpha = 0.48;
+        g.setLineDash([5, 4]);
+        box(-p.w / 2, -87, p.w, 18, 5, "#ff9b62", ink);
+        path([0, 0, 0, -76], null, ink, 2);
+        path([-8, -59, 0, -68, 8, -59], null, ink, 3);
+        g.restore();
+      }
       const d = Math.hypot(p.x - (p.ox ?? p.x), p.y - (p.oy ?? p.y));
       box(-11, 0, 22, d + 10, 4, "#9fc6bc", ink);
       for (let y = 10; y < d; y += 12) path([-10, y, 10, y + 7], null, teal, 3);
     }
-    if (p.type) {
-      g.shadowColor = p === selected && !ok ? "#ec2616" : "#fffce1";
-      g.shadowBlur = 9;
+    if (p.type && !p.brace)
       box(
         -p.w / 2 - 3,
         -p.h / 2 - 3,
@@ -358,62 +564,135 @@ export function paint(ctx, bg, items, balloon, t, sim, selected, ok) {
         p.h + 6,
         p.r ? 26 : 6,
         null,
-        p === selected ? (ok ? "#fff" : "#eb3325") : "#ffffca",
+        p === selected && !ok ? "#cf3224" : "#fffde8",
         3,
       );
-      g.shadowBlur = 0;
-    }
-    if (!p.pip) {
-      if (!sim && !p.fixed && !p.type) {
-        g.shadowColor = "#fffbe8";
-        g.shadowBlur = 6;
-      }
+    if (p.brace) brace(p, t, p !== selected || ok, !sim);
+    else if (!p.pip) {
       piece(p);
+      if (p.ice) {
+        box(-p.w / 2, -p.h / 2, p.w, p.h, 5, "#95e4f2", "#427b93");
+        for (let x = -p.w / 2 + 8; x < p.w / 2 - 6; x += 21)
+          path([x, 5, x + 8, -5], null, "#f2ffff", 3);
+      }
+      if (p.strain > 0.18) {
+        const x = Math.min(p.w * 0.4, Math.max(-p.w * 0.4, p.strainX || 0));
+        g.save();
+        g.translate(x, 0);
+        oval(
+          0,
+          0,
+          Math.min(p.w * 0.43, 19),
+          5,
+          "rgba(255,252,205," + Math.min(0.9, p.strain) + ")",
+        );
+        if (p.strain > 0.46)
+          path([-6, -5, 1, 2, 6, -7, 4, -2, 10, -9], null, "#fff4c9", 2);
+        g.restore();
+      }
+      if (p.fragile || p.stress) stress(p, t);
+      if (p.latch) path([-10, -4, 0, 4, 10, -4], null, "#b63734", 3);
     } else {
       const mood =
         p.saved !== undefined
           ? p.saved
             ? "saved"
             : "dizzy"
-          : p.y >= 412 || p.pin >= 36
+          : p.y >= line || p.pin >= 36
             ? "dizzy"
             : p.speed > 0.04
               ? "panic"
               : "idle";
-      chick(i++, t, mood);
+      chick(i++, t, mood, p.cracks);
     }
     g.restore();
   }
-  if (balloon) {
+  if (balloon && !balloon.target) {
+    g.save();
+    g.translate(balloon.x, balloon.y);
+    piece(balloon);
+    g.restore();
+  }
+  if (balloon?.target) {
     const b = balloon,
       q = b.target;
     if (sim) {
-      b.x = Math.min(382, Math.max(18, q.x + b.dx));
-      b.y = Math.min(449, Math.max(24, q.y + b.dy));
+      b.x = Math.min(
+        q.x < 200 ? 174 : 382,
+        Math.max(q.x < 200 ? 18 : 226, q.x + b.dx),
+      );
+      b.y = Math.min(449, Math.max(28, q.y + b.dy));
     }
-    if (selected === b) oval(b.x, b.y, 21, 25, null, "white", 3);
-    path([q.x, q.y, b.x, b.y + 20], null, ink, 1.6);
-    oval(q.x, q.y, 4, 4, "#ffed94", ink, 1.4);
+    const r = q.r || 0;
+    g.save();
+    g.translate(q.x, q.y);
+    g.rotate(q.angle || 0);
+    box(
+      -(r || q.w / 2) - 4,
+      -(r || q.h / 2) - 4,
+      (r * 2 || q.w) + 8,
+      (r * 2 || q.h) + 8,
+      r ? 24 : 6,
+      null,
+      "#fff",
+      5,
+    );
+    box(
+      -(r || q.w / 2) - 4,
+      -(r || q.h / 2) - 4,
+      (r * 2 || q.w) + 8,
+      (r * 2 || q.h) + 8,
+      r ? 24 : 6,
+      null,
+      "#e54739",
+      2.6,
+    );
+    g.restore();
+    const y = q.y - (r || q.h / 2);
+    const anchorX = q.r
+      ? q.x
+      : q.x + Math.max(-q.w / 2 + 6, Math.min(q.w / 2 - 6, b.x - q.x));
+    const tie = q.r ? q.x : anchorX;
+    path([tie, y, b.x, b.y + 20], null, cream, 4);
+    path([tie, y, b.x, b.y + 20], null, ink, 1.7);
+    oval(tie, y, 4, 4, "#ffed94", ink, 1.4);
     g.save();
     g.translate(b.x, b.y);
     piece(b);
     g.restore();
   }
+  const counter = (delay) =>
+    Math.max(0.1, (delay - tick) / 120).toFixed(1) + "s";
+  if (level.rise && tick < level.delay + 144)
+    badge(
+      200,
+      412 - level.rise,
+      tick < level.delay ? "↑ " + counter(level.delay) : "Rising",
+    );
   for (const p of items) {
-    if (p.jack && (!sim || sim.tick < 240))
+    if (p.jack && tick < 240)
       badge(
-        p.x,
+        p.x + (selected === p ? (p.x < 200 ? 36 : -36) : 0),
         p.y + 25,
-        "↑ " + (2 - (sim?.tick || 0) / 120).toFixed(1) + "s",
+        ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][Math.round(p.a / 45) % 8] +
+          " " +
+          counter(240),
       );
-    if (p.sweep && (!sim || sim.tick < 360))
-      badge(
-        p.x,
-        p.y - 38,
-        "→ " + (3 - (sim?.tick || 0) / 120).toFixed(1) + "s",
-      );
+    if (p.rock && tick < p.drop) {
+      path([52, 104, 85, 104, 85, 133], null, ink, 2);
+      path([80, 127, 85, 134, 90, 127], null, ink, 2);
+      badge(93, 91, "→ " + counter(p.drop));
+    }
+    if (p.sweep && tick < p.delay) {
+      g.setLineDash([4, 4]);
+      path([p.x, 305, 381, 305], null, "#ae3841", 2);
+      g.setLineDash([]);
+      path([373, 300, 381, 305, 373, 310], null, "#ae3841", 3);
+      badge(304, 293, "→ " + counter(p.delay));
+      for (const x of [225, 383])
+        path([x - 4, 383, x, 388, x + 4, 383], null, "#ae3841", 3);
+    }
   }
-
   if (selected && !selected.r && selected.type !== "Balloon") {
     const [x, y] = handle(selected);
     path([selected.x, selected.y, x, y], null, ink, 1.5);

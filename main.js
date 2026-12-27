@@ -2,7 +2,15 @@ import Phaser from "phaser";
 import "@fontsource/fredoka/latin-600.css";
 import "@fontsource/nunito/latin-700.css";
 import "./style.css";
-import { ready, simulation, valid, prop, nearest, rate } from "./sim.js";
+import {
+  ready,
+  simulation,
+  valid,
+  prop,
+  preview,
+  nearest,
+  rate,
+} from "./sim.js";
 import { levels, sizes } from "./levels.js";
 import { icon, paint, landscape, handle } from "./art.js";
 
@@ -14,20 +22,31 @@ const $ = (s) => document.querySelector(s),
   article = $("article");
 function resize() {
   const scale = Math.min(innerWidth / 400, innerHeight / 760);
+  const spare = Math.max(0, Math.min(88, innerHeight / scale - 760));
+  main.style.setProperty("--extra", spare + "px");
+  main.classList.toggle("tall", spare >= 52);
   main.style.transform = "scale(" + scale + ")";
   main.style.position = "absolute";
-  main.style.top = (innerHeight - 760) / 2 + "px";
+  main.style.top = (innerHeight - 760 - spare) / 2 + "px";
   main.style.left = (innerWidth - 400) / 2 + "px";
 }
 window.addEventListener("resize", resize);
 resize();
-let level, index, plan, draft, drag, sim, elapsed, acc, done;
+let speed = 1,
+  skip = false,
+  level,
+  index,
+  plan,
+  draft,
+  drag,
+  sim,
+  elapsed,
+  acc,
+  done;
 const instructions = {
   Balloon: "Tether to the nearest Pip or piece",
   Boulder: "Falls on release",
   Jack: "Expands at 2.0s",
-  Beam: "Long, thin support",
-  Plank: "Fixed support",
 };
 function placements() {
   return draft ? [...plan.filter((p) => p[0] !== draft[0]), draft] : plan;
@@ -41,17 +60,53 @@ function reset(i = index) {
   sim = null;
   elapsed = acc = 0;
   done = false;
+  speed = 1;
+  skip = false;
+  $("#speed").textContent = "4× Faster";
+  article.innerHTML = "";
   panel.hidden = true;
   $("h1").textContent = level.name;
   $("#level").textContent = "LEVEL 0" + (i + 1) + " / 0" + levels.length;
   $("#time").textContent = "Ⅱ  Time frozen";
-  $("#hint").textContent = level.hint || "";
+  $("#hint").textContent = "";
   $("#release").innerHTML = "<span>▶</span> Release";
   ui();
 }
 function ui() {
   const ok = valid(level, placements());
-  $("#actions").hidden = !!draft;
+  $("#results").disabled = !done;
+  $("#actions").hidden = !!draft || !!sim;
+  $("#reset").hidden = !!sim;
+  $("#playback").hidden = !sim || done;
+  $("#results").hidden = !done;
+  $("#lesson").textContent = sim
+    ? done
+      ? "Tap Show results for each Pip’s outcome."
+      : "Speed changes playback only."
+    : draft
+      ? ["Plank", "Beam"].includes(draft[0])
+        ? "Touch an end to stone or wood. Red ends are loose."
+        : instructions[draft[0]]
+      : [
+          "Touch the ledges with both ends for a stronger span.",
+          "Ice slides. Watch the rising hay line.",
+          "Watch the boulder’s path and the Jack’s timing.",
+          "Heavy stacks can snap a one-bolt support.",
+          "The red sweep and both latches fire together.",
+        ][index];
+  let cue = "";
+  if (draft) {
+    const p = preview(level.parts, draft);
+    cue = !ok
+      ? "Keep clear of pieces and truss"
+      : p.brace
+        ? [
+            "Loose · falls on release",
+            "1 bolt · weak cantilever",
+            "2 bolts · strong span",
+          ][p.bolts]
+        : instructions[draft[0]];
+  }
   $("#edit").hidden = !draft;
   $("#confirm").disabled = !ok;
   $("#left").disabled = $("#right").disabled = ["Balloon", "Boulder"].includes(
@@ -59,18 +114,24 @@ function ui() {
   );
   $("#instruction").innerHTML =
     (sim
-      ? "Watch the Pips"
+      ? done
+        ? "Inspect the final scene"
+        : "Watch the Pips"
       : draft
-        ? ok
-          ? instructions[draft[0]]
-          : "Move to clear space"
+        ? cue
         : plan.length === 2
           ? "Ready to release!"
           : plan.length
             ? "Add a prop or release"
-            : "Drag up to two props") +
+            : "Brace both sides") +
     "<em>" +
-    (draft ? draft[3] + "°" : plan.length + " / 2 placed") +
+    (sim
+      ? done
+        ? ""
+        : "Up to 12 s"
+      : draft
+        ? draft[3] + "°"
+        : plan.length + " / 2 placed") +
     "</em>";
   for (const button of tray.children) {
     const key = button.dataset.key,
@@ -80,7 +141,14 @@ function ui() {
   }
 }
 function start(key) {
-  draft = [...(plan.find((p) => p[0] === key) || [key, 200, 370, 0])];
+  draft = [
+    ...(plan.find((p) => p[0] === key) || [
+      key,
+      plan.some((p) => p[1] < 200) ? 304 : 96,
+      380,
+      0,
+    ]),
+  ];
   if (!valid(level, placements())) {
     for (let y = 400; y >= 60; y -= 5) {
       draft[2] = y;
@@ -99,7 +167,23 @@ function point(e) {
 function position(x, y) {
   const [type, , , a] = draft;
   x = Phaser.Math.Clamp(Math.round(x), 0, 400);
-  y = Phaser.Math.Clamp(Math.round(y), 0, 412);
+  y = Phaser.Math.Clamp(
+    Math.round(y),
+    0,
+    ["Plank", "Beam"].includes(type) ? 454 : 412,
+  );
+  const mid = x < 200 ? 96 : 304;
+  if (
+    a % 180 === 0 &&
+    ["Plank", "Beam", "Jack"].includes(type) &&
+    Math.abs(x - mid) <= (type === "Beam" ? 32 : 16)
+  )
+    x = mid;
+  if (type === "Balloon") {
+    x = Phaser.Math.Clamp(x, mid - 79, mid + 79);
+    y = Math.max(24, y);
+  }
+
   draft = [type, x, y, a];
   if (type !== "Balloon" && type !== "Boulder" && a % 90 === 0) {
     const half = sizes[type][a % 180 ? 0 : 1] / 2;
@@ -113,7 +197,8 @@ function position(x, y) {
         Math.abs(p.x - x) < (p.w + sizes[type][a % 180 ? 1 : 0]) / 2,
     );
     const options = surfaces
-      .map((p) => p.y + p.h / 2 + half)
+      .flatMap((p) => [p.y + p.h / 2 + half, p.y - p.h / 2 - half])
+      .concat([454 - half])
       .filter((v) => Math.abs(v - y) <= 12)
       .sort((a, b) => Math.abs(a - y) - Math.abs(b - y));
     for (const v of options) {
@@ -149,6 +234,15 @@ for (const key of Object.keys(sizes)) {
   };
 }
 function hit([type, x, y, a], px, py) {
+  if (type === "Balloon") {
+    const target = nearest(level.parts, { x, y });
+    if (
+      target &&
+      Math.abs(px - x) < 24 &&
+      Math.abs(py - Math.max(26, Math.min(y, target.y - 54))) < 26
+    )
+      return true;
+  }
   const [w, h] = sizes[type],
     r = (a * Math.PI) / 180,
     c = Math.cos(r),
@@ -175,7 +269,8 @@ scene.onpointerdown = (e) => {
     if (!p) return;
     start(p[0]);
   }
-  if (hit(draft, x, y)) begin(e, draft[1] - x, draft[2] - y);
+  if (hit(draft, x, y) && plan.some((p) => p[0] === draft[0]))
+    begin(e, draft[1] - x, draft[2] - y);
   else {
     position(x, y);
     begin(e);
@@ -219,26 +314,53 @@ $("#remove").onclick = () => {
   ui();
 };
 $("#reset").onclick = () => reset();
+$("#levels").onclick = () => {
+  panel.hidden = true;
+  article.innerHTML =
+    "<small>HOLDFAST</small><h2>Choose a level</h2>" +
+    levels
+      .map(
+        (l, i) =>
+          '<button data-level="' +
+          i +
+          '" class="' +
+          (index === i ? "primary" : "") +
+          '">0' +
+          (i + 1) +
+          "　" +
+          l.name +
+          "</button>",
+      )
+      .join("") +
+    '<button id="back">← Back to board</button>';
+  article
+    .querySelectorAll("[data-level]")
+    .forEach((b) => (b.onclick = () => reset(+b.dataset.level)));
+  $("#back").onclick = () => (panel.hidden = true);
+  panel.hidden = false;
+};
 $("#release").onclick = () => {
-  if (sim) {
-    reset();
-    return;
-  }
   sim = simulation(level, plan);
   const b = sim.balloon;
   if (b) {
     b.dx = b.x - b.target.x;
-    b.dy = b.y - b.target.y;
+    b.dy = Math.max(26, Math.min(b.y, b.target.y - 54)) - b.target.y;
   }
-  $("#release").textContent = "↻  Retry";
   $("#hint").textContent = "";
   ui();
 };
+$("#speed").onclick = () => {
+  speed = speed === 1 ? 4 : 1;
+  $("#speed").textContent = speed === 1 ? "4× Faster" : "1× Normal";
+};
+$("#skip").onclick = () => {
+  if (sim && !done) skip = true;
+};
+$("#results").onclick = () => result();
 $("#help").onclick = () => {
-  if (done) return;
   panel.hidden = false;
   article.innerHTML =
-    '<h2>Save the Pips</h2><p>Keep every Pip above the hay and clear of falling wood. You can use up to two different props.</p><p>Drag from the tray or tap a prop, then tap the scene. Drag the round handle, tap the arrows or scroll to rotate. Choose Place to lock it in. Tap it again to adjust or remove.</p><p>Planks and beams stay put. Boulders fall. The balloon lifts the nearest piece or Pip. The Jack pushes in the direction of its arrows at 2 seconds.</p><button class="primary">Got it</button>';
+    '<h2>Keep both groups safe</h2><p>Use up to two different props. The center truss separates the sides. Stay above the hay and clear of debris.</p><p>Drag a prop or tap it and then tap the scene. Rotate with the handle, arrows or wheel. Choose Place. Tap again to edit.</p><p>Touch brace ends to a deck, stone ledge or ground. Do not overlap. Two green bolts make a stronger span. Red ends are loose. Bolts move with their supports.</p><p>Cracked boards crumble. Blue ice slides. A balloon lifts the outlined target. The Jack extends into its ghost at 2s. The sweep releases both red latches. Watch the timers!</p><button class="primary">Got it</button>';
   $("article button").onclick = () => (panel.hidden = true);
 };
 function result() {
@@ -260,7 +382,7 @@ function result() {
     level.name.toUpperCase() +
     "</small><h2>" +
     score +
-    '</h2><div id="flock"></div><div id="shareline"></div><button id="copy">Copy result</button><button id="retry">↻ Retry</button><button class="primary" id="next">' +
+    '</h2><div id="flock"></div><div id="shareline"></div><div class="pair"><button id="inspect">View board</button><button id="copy">Copy result</button></div><button id="retry">↻ Retry</button><button class="primary" id="next">' +
     (index === levels.length - 1 ? "Play again" : "Next level →") +
     "</button>";
   sim.pips.forEach((p, i) => {
@@ -285,6 +407,7 @@ function result() {
         : "Select text to copy";
     }
   };
+  $("#inspect").onclick = () => (panel.hidden = true);
   $("#retry").onclick = () => reset();
   $("#next").onclick = () => reset((index + 1) % levels.length);
 }
@@ -303,23 +426,35 @@ class Holdfast extends Phaser.Scene {
       const dt = Math.min(1, delta / 1000),
         slow = Math.min(dt, Math.max(0, 1 - elapsed));
       elapsed += dt;
-      acc += (dt - 0.65 * slow) * rate;
+      acc += skip ? 1441 : (slow * 0.35 + (dt - slow) * speed) * rate;
       while (acc >= 1 && !done) {
         done = sim.step();
         acc--;
       }
-      $("#time").textContent =
-        (elapsed < 1 ? "0.35×  ·  " : "") + (sim.tick / rate).toFixed(1) + " s";
+      $("#time").textContent = done
+        ? "Settled · " + (sim.tick / rate).toFixed(1) + " s"
+        : (elapsed < 1 ? "0.35×  ·  " : "") +
+          (sim.tick / rate).toFixed(1) +
+          " s";
       if (done) {
+        ui();
         const last = sim;
-        this.time.delayedCall(850, () => {
-          if (sim === last) result();
+        this.time.delayedCall(skip ? 1 : 620, () => {
+          if (
+            sim === last &&
+            panel.hidden &&
+            !article.querySelector("#inspect")
+          )
+            result();
         });
       }
     }
-    const props = placements().map(prop),
+    const props = placements().map((p) => preview(level.parts, p)),
       b = props.find((p) => p.type === "Balloon");
-    if (b) b.target = nearest(level.parts, b);
+    if (b) {
+      b.target = nearest(level.parts, b);
+      if (b.target) b.y = Math.max(26, Math.min(b.y, b.target.y - 54));
+    }
     paint(
       this.ctx,
       this.bg,
@@ -329,6 +464,7 @@ class Holdfast extends Phaser.Scene {
       sim,
       draft && props.at(-1),
       valid(level, placements()),
+      level,
     );
   }
 }

@@ -14,7 +14,8 @@ for (const engine of [webkit, firefox]) {
       hasTouch: mobile,
     });
     p.setDefaultTimeout(18000);
-    p.on("pageerror", (e) => console.error(e.message));
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(new URL("./dist/index.html", import.meta.url).href);
     await p.waitForSelector("#scene canvas");
     const click = async (selector) =>
@@ -39,14 +40,32 @@ for (const engine of [webkit, firefox]) {
         await click("#confirm");
       }
       await click("#release");
+      if (i % 2 === 0) await click("#skip");
+      else await click("#speed");
       await p.waitForSelector("#next");
       const score = await p.innerText("h2");
       console.log(engine.name(), i, score);
       assert(
         score.startsWith(levels[i].parts.filter((q) => q.pip).length + " of"),
       );
+      await click("#inspect");
+      await click("#results");
       await click("#next");
     }
+    await click("#levels");
+    await click('[data-level="4"]');
+    await click("#release");
+    await click("#skip");
+    await p.waitForSelector("#inspect");
+    assert((await p.innerText("h2")).startsWith("1 of 8"));
+    await click("#retry");
+    assert((await p.innerText("#time")).includes("frozen"));
+    await click("#levels");
+    await click("#back");
+    await click("#help");
+    await click("article button");
+    assert.deepEqual(errors, []);
+    console.log("navigation and retry passed");
   } finally {
     await browser.close();
   }
