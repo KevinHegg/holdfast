@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Holdfast • Save the Pips</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div id="brand"><i></i>Holdfast</div>
+        <button id="reset" aria-label="Reset level">↻</button
+        ><button id="help" aria-label="How to play">?</button>
+      </header>
+      <section id="scene"></section>
+      <div id="info">
+        <div>
+          <small id="level"></small>
+          <h1></h1>
+        </div>
+        <b id="time"></b>
+      </div>
+      <div id="hint"></div>
+      <footer>
+        <div id="instruction"></div>
+        <div id="tray"></div>
+        <div id="actions">
+          <button id="release"><span>▶</span> Release</button>
+        </div>
+        <div id="edit" hidden>
+          <button id="remove">Remove</button
+          ><button id="left" aria-label="Rotate left">↶</button
+          ><button id="right" aria-label="Rotate right">↷</button
+          ><button id="confirm">Place ✓</button>
+        </div>
+      </footer>
+      <aside hidden><article></article></aside>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

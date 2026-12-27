@@ -1,0 +1,25 @@
+{
+  "name": "holdfast",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./",
+    "test": "node test.js",
+    "test:engines": "node test.js --browser",
+    "test:ui": "npm run build && node ui-test.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "vite-plugin-singlefile": "2.3.4"
+  },
+  "dependencies": {
+    "@dimforge/rapier2d-deterministic-compat": "0.21.0",
+    "@fontsource/fredoka": "6.0.0",
+    "@fontsource/nunito": "6.0.1",
+    "phaser": "3.90.0",
+    "vite": "7.3.8"
+  }
+}
