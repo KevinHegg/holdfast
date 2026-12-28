@@ -1,24 +1,22 @@
-# Holdfast
+# Holdfast · Edit the implosion
 
-**Holdfast is about reading load paths and interrupting a failure sequence.**
+[Play the three-level test](https://kevinhegg.github.io/holdfast/) · [Simulation report with spoilers](REPORT.md)
 
-[Play on GitHub Pages](https://kevinhegg.github.io/holdfast/) · [Engineering report and solution spoilers](REPORT.md)
+The charges are wired. The Pips are still inside. Time stays frozen until you press the plunger. What will move first, and what will carry its weight?
 
-The demolition crew has wired the building. The Pips are still inside. Time is frozen until you press the plunger.
+- Tap a change and a target in either order. Red charges also appear in the firing strip. Counterweight acts on a whole side of a deck. Cushion acts on a whole landing.
+- Tap an edited target again or use its × button to undo it. Choose another change first to replace the edit on a target. You can fire with zero, one or two changes.
+- View board dismisses the score. Show results reopens it. Retry keeps the plan. The circular arrow clears it.
+- Pinch to zoom or tap Fit game while zoomed. No dragging or rotation is needed.
 
-1. Read the red timers. Follow each loaded beam down to its support. A cracked post without a wire can still shear under a falling floor. Gold hinges let an arm tip.
-2. Tap a tool and a teal mount, or drag from the tray. Most props set automatically. For Spring and Pop, adjust the settings and tap Set. Stack or split Balloons and Bags with two taps. Tie Rope from a deck eye to a high hook. Tap the Pop controls to cycle mode, direction and time.
-3. Set a second tool. Tap the prop or its card to edit it. Use × to remove it or Undo to reverse a change. Press **Fire sequence**. The first second plays slowly. Fast-forward and Skip both preserve every step.
-4. View the board to inspect cracked shells, then reopen results to retry, copy your score or advance. Retry keeps your props. Levels are freely selectable. Pinch to zoom back out or tap Fit game to fit the board into the visible area.
+## Local development
 
-## Develop
+Use Node 22.12+ and npm. Run `npm ci` and `npm run dev`. For a static release run `npm run build` and copy dist/index.html to docs/index.html. Keep docs/.nojekyll. The HTML contains Phaser 3, Rapier 2D deterministic WASM, local fonts, generated artwork and license notices.
 
-Use Node 22.12+ and npm. Run `npm ci` then `npm run dev`. The Phaser 3 canvas and DOM controls share a portrait 400 × 760 layout with space for taller screens. Vite packages physics, art, fonts and notices into one HTML file.
+- `npm run verify` simulates every legal plan to completion and prints totals and winning plans.
+- `npm test` compares all replay traces with the input order reversed.
+- `npx playwright install --with-deps firefox webkit chromium` installs the browser test engines.
+- `npm run test:engines` compares Firefox and WebKit traces to Node.
+- `npm run test:ui` builds and runs touch and mouse tests. After building, `npm run test:zoom` exercises Chromium pinch and Fit game. CHROME_PATH optionally selects a local Chromium executable.
 
-- `npm test` checks tick traces and reversed placements.
-- `npm run verify` exhausts single moves, checks multiple wins per level and searches for a way around SEVER.
-- `npm run chains` exhausts two-tool setups on levels 5 and 7. These sweeps can take several minutes.
-- Install browsers with `npx playwright install --with-deps firefox webkit`. Run `npm run test:engines` and `npm run test:ui` for cross-engine replay and production UI tests. For pinch tests, install Playwright Chromium or specify CHROME_PATH, then run `npm run test:zoom` after building.
-- `npm run build` writes dist/index.html. Copy that file to docs/index.html to update the Pages build. Keep docs/.nojekyll.
-
-Edit levels.js for stages and solutions.js for test inputs. The runtime never imports the solution list.
+The three diagrams and legal edits live in levels.js. sim.js owns the structural transitions and Rapier world. art.js draws the board and original shell chicks. main.js owns the firing strip, editing, playback and results. The two diagram types use deliberately constrained mechanics. This is a test of reasoning, not a general structural solver.

@@ -154,10 +154,10 @@ export function landscape() {
   g.setLineDash([5, 6]);
   path([0, 412, 400, 412], null, "#aa6927", 1.6);
   g.setLineDash([]);
-  box(13, 437, 78, 24, 9, "#fff1b9", "#ab7135", 1.5);
+  box(13, 419, 78, 24, 9, "#fff1b9", "#ab7135", 1.5);
   g.font = "600 12px Fredoka";
   g.fillStyle = "#865124";
-  g.fillText("↑ HAY LINE", 20, 453);
+  g.fillText("↑ HAY LINE", 20, 435);
   for (let i = 0; i < 18000; i++)
     box(rand() * 400, rand() * 480, 1, 1, 0, i % 2 ? "#fff8d82a" : "#5731370b");
   return canvas;
@@ -261,7 +261,6 @@ function chick(i, t, mood, damage = 0) {
   }
   g.restore();
 }
-import { point, marker } from "./sim.js";
 const red = "#cd3733",
   deep = "#322d41",
   aqua = "#007f78",
@@ -291,55 +290,11 @@ function sack(x, y) {
   for (let j = -6; j <= 6; j += 4)
     line(x + j, y + 2, x + j + 1, y + 4, wood, 1);
 }
-function balloon(x, y, c) {
-  oval(x, y, 10, 13, c, ink, 1.5);
-  oval(x - 3, y - 5, 2, 3, cream);
-  path([x, y + 11, x - 3, y + 15, x + 3, y + 15, x, y + 11], c, ink, 1);
-}
 function pad(x, y, w, h) {
   box(x - w / 2, y - h, w, h, Math.min(h / 2, 11), "#ffac49", ink);
   line(x - w * 0.32, y - h * 0.72, x + w * 0.32, y - h * 0.72, "#ffe4a0", 2);
   line(x, y - h, x, y, "#c88138", 1.6);
   box(x - w / 2 - 2, y - 3, w + 4, 6, 2, aqua, ink, 1.5);
-}
-function strut(x, y, height, spent = false) {
-  box(x - 3, y - height, 6, height, 2, "#f8eab6", ink, 1.5);
-  box(
-    x - 6,
-    y - height * 0.65,
-    12,
-    height * 0.65,
-    3,
-    spent ? red : "#50cabc",
-    ink,
-    1.5,
-  );
-  for (let i = 1; i < 4; i++)
-    line(
-      x - 4,
-      y - i * height * 0.14,
-      x + 4,
-      y - i * height * 0.14 - 2,
-      ink,
-      1.4,
-    );
-  for (const v of [y, y - height]) box(x - 10, v - 2, 20, 4, 2, deep);
-}
-function spring(x, y, angle) {
-  at(x, y, angle, () => {
-    path([-7, 0, 8, -4, -8, -8, 8, -12, -8, -16, 7, -20], null, ink, 3);
-    box(-18, -23, 36, 6, 3, "#8ddca9", ink, 1.6);
-    line(-12, 0, 12, 0, deep, 4);
-  });
-}
-function pop(x, y, angle = 0) {
-  at(x, y, angle, () => {
-    path([0, 12, -10, -7, 10, -7, 0, 12], aqua, deep, 1.7);
-    line(-6, -1, 6, -3, mint, 3);
-    box(-11, -10, 22, 5, 2, mint, deep, 1.4);
-    for (let j = -1; j <= 1; j++)
-      line(j * 5, -14, j * 9, -18, j === 0 ? gold : aqua, 2.8);
-  });
 }
 export function icon(canvas, k, i, mood) {
   g = surface(canvas, 64, 54);
@@ -349,30 +304,6 @@ export function icon(canvas, k, i, mood) {
     g.translate(0, 3);
     chick(i, 1, mood);
     return;
-  }
-  if (k === "Airbag") pad(0, 13, 42, 26);
-  if (k === "Damper") at(0, 0, 0.4, () => strut(0, 17, 34));
-  if (k === "Spring") spring(0, 13, -0.24);
-  if (k === "Balloons") {
-    path([-9, 2, 0, 21, 10, 1], null, ink, 1.4);
-    balloon(-9, -3, "#ffa96a");
-    balloon(9, -8, "#5bd4bc");
-  }
-  if (k === "Pop") {
-    g.scale(1.3, 1.3);
-    pop(-1, 3, 0.62);
-  }
-  if (k === "Bags") {
-    sack(-9, 9);
-    sack(10, 9);
-    sack(0, -3);
-  }
-  if (k === "Rope") {
-    for (let i = 0; i < 3; i++) {
-      oval(-6 + i * 3, 1, 13, 15, null, wood, 5);
-      oval(-6 + i * 3, 1, 13, 15, null, "#ffd27d", 2);
-    }
-    path([7, -11, 18, 3, 16, 12, 11, 12, 9, 8], null, aqua, 4);
   }
 }
 function puff(x, y, t, party = false) {
@@ -439,324 +370,239 @@ function column(x, y, end, w, load, t) {
   box(x - w / 2 - 3, end - 6, w + 6, 7, 2, "#846359", wood, 1.6);
   if (load > 2 && h > 40) crack(x, y + 31, t, 0.4);
 }
-// Estimate carried weight for the illustration only. Never feed this back into Rapier.
-function stress(scene) {
-  for (const d of scene.decks) {
-    d.load = d.mass;
-    if (
-      d.weight &&
-      scene.pins.some(
-        (p) => p.d === d.i && p.what === "weight" && p.broken == null,
-      )
-    )
-      d.load += d.weight;
-    for (const p of scene.pips)
-      if (Math.abs(p.y - d.y + 23) < 7 && Math.abs(p.x - d.x) < d.w / 2)
-        d.load += 0.21;
-    for (const z of scene.gear || [])
-      for (const n of [z.m, z.second])
-        if (n?.d === d.i)
-          d.load += z.k === "Bags" ? 1.55 : z.k === "Balloons" ? -0.75 : 0;
-    if (d.prev != null) {
-      const top = scene.decks[d.prev];
-      if (
-        d.y - top.y < 61 ||
-        scene.pins.some((p) => p.d === top.i && p.broken == null)
-      )
-        d.load += top.load;
-    }
-    d.load = Math.max(0.2, d.load);
-  }
+import { seconds } from "./sim.js";
+const paper = "#fffae9";
+function tag(x, y, title, color = deep, size = 14, w = 0) {
+  g.font = "600 " + size + "px Fredoka";
+  w = w || g.measureText(title).width + 17;
+  box(x - w / 2, y - 11, w, 22, 8, color, paper, 1.4);
+  text(x, y + size * 0.34, title, paper, size);
 }
-function frame(scene, t, tick) {
-  // The pale X braces are the fixed rear frame. Foreground members carry the decks.
-  for (const d of scene.decks) {
-    const { ox: x, oy: y, w } = d;
-    g.save();
-    g.globalAlpha = 0.4;
-    const h = d.guide
-      ? scene.decks[d.next]?.oy || 421
-      : Math.min(421, y + (d.rise || 30) + 77);
-    for (const dir of [-1, 1]) {
-      const edge = x + dir * (w / 2 + 7);
-      box(edge - 4, y, 8, h - y, 2, "#96735b");
-      line(edge, y + 7, x - dir * (w / 2 + 7), h, "#ac8259", 6);
-    }
-    g.restore();
+function plank(x, y, w, heat, t) {
+  const h = Math.min(1, heat);
+  const sag = h * 5;
+  g.save();
+  g.translate(x, y);
+  const l = -w / 2,
+    r = w / 2;
+  g.beginPath();
+  g.moveTo(l, -8);
+  g.quadraticCurveTo(0, -8 + sag, r, -8);
+  g.lineTo(r, 8);
+  g.quadraticCurveTo(0, 8 + sag, l, 8);
+  g.closePath();
+  fill(h > 0.85 ? "#da7149" : "#e9a765", wood, 2);
+  line(l + 4, -5, r - 4, -5, "#ffdda0");
+  for (const a of [-1, 1]) {
+    bolt(a * (r - 10), 0);
+    for (let j = 0; j < 4; j++)
+      line(
+        a * (w * 0.28 - j * 5),
+        -3,
+        a * (w * 0.28 - j * 5 - 12),
+        j % 2 ? 0 : 4,
+        "#ffda95",
+        1.6,
+      );
   }
-  for (const d of scene.decks) {
-    const { ox: x, oy: y } = d;
-    if (d.guide) continue;
-    const z = y + d.rise;
-    column(
-      d.pivot,
-      z,
-      Math.min(
-        424,
-        z +
-          Math.max(
-            36,
-            Math.min(
-              422 - z,
-              ...scene.decks
-                .filter((q) => q.ox === x && q.oy > y)
-                .map((q) => q.oy - z - 68),
-            ),
-          ),
-      ),
-      19,
-      d.load,
-      t,
+  if (h > 0.58) crack(6, 0, t, h);
+  g.restore();
+}
+function charge(s, p, t) {
+  const verb = p.verb;
+  let { x, y } = p;
+  if (p.cargo && s.fold && p.broken == null) {
+    const angle = s.decks[0].a;
+    x = 200 - 71 * Math.cos(angle) - 41 * Math.sin(angle);
+    y = 191 - 71 * Math.sin(angle) + 41 * Math.cos(angle);
+  }
+  if (p.fired != null) {
+    const dt = (s.tick - p.fired) / 46;
+    if (dt < 0.22) oval(x, y, 20, 20, "#ffef82");
+    puff(x, y, dt);
+  }
+  if (p.broken != null) {
+    if (p.reason === "overload") {
+      puff(x, y, (s.tick - p.broken) / 62);
+      tag(x, y, p.id + " snapped", "#924532", 12);
+    }
+    return;
+  }
+  const edited = !!verb;
+  if (p.at != null && p.fired == null && verb !== "Sever") {
+    const edge = x <= 200 ? 10 : 390;
+    const wire = [x, y, x, y + 14, edge, y + 14, edge, 449];
+    path(wire, null, "#853c39", 3.6);
+    path(wire, null, "#f37760", 1.7);
+    box(x - 15, y - 10, 30, 20, 4, red, "#70263a", 2);
+    for (const dx of [-9, 9]) line(x + dx, y - 8, x + dx, y + 8, "#8f1d35", 3);
+    oval(x, y, 4, 4, Math.sin(t * 8) > 0.1 ? "#fff6ae" : "#ff957b", wood, 1);
+  }
+  const tx = p.cargo
+    ? Math.min(350, x + 52)
+    : s.hinge
+      ? x
+      : p.i === 3
+        ? x + 59
+        : x + 62;
+  const ty = p.cargo ? y : s.hinge ? y + 32 : y;
+  const label =
+    p.id +
+    (p.fired != null
+      ? " held"
+      : p.at == null
+        ? " · " + p.limit + " max"
+        : "  " + seconds(Math.max(0, p.at - s.tick)));
+  tag(
+    tx,
+    ty,
+    label,
+    p.at != null && p.fired == null
+      ? verb === "Delay" || verb === "Sever"
+        ? aqua
+        : "#ad2e39"
+      : deep,
+    13,
+  );
+  if (edited)
+    tag(
+      p.cargo ? x + 48 : s.hinge ? x - 2 : p.i === 3 ? x : 137,
+      p.cargo ? y + 27 : s.hinge ? y - 27 : p.i === 3 ? y + 32 : y,
+      { Brace: "Ⅱ Brace", Delay: "+1 s", Sever: "✂ Cut" }[verb],
+      aqua,
+      12,
     );
-    const sx = x - d.dir * 54;
-    box(sx - 10, y + 12, 20, 10, 3, "#987662", ink, 1.5);
-    line(sx, y + 21, d.pivot, z + 27, "#775c4f", 5);
+}
+function lever(s, t) {
+  const d = s.decks[0];
+  column(200, 192, 422, 31, 4, t);
+  for (const side of [-1, 1]) {
+    line(200, 371, 200 + side * 52, 415, wood, 12);
+    line(200, 371, 200 + side * 52, 415, "#d59558", 8);
   }
-  for (const p of scene.pins) {
-    const d = scene.decks[p.d];
-    if (p.what === "weight" || p.broken != null) continue;
-    const bottom = d.guide
-      ? scene.decks[d.next]?.oy - 8 || 423
-      : d.oy + Math.max(47, d.rise + 27);
-    const end = Number.isFinite(bottom) ? bottom : 424;
-    const y = d.oy + 7,
-      load = d.load;
-    if (d.guide && d.next != null) {
-      for (const dir of [-1, 1])
-        line(
-          p.x,
-          p.y + 12,
-          p.x + dir * (d.w / 2 - 15),
-          end - 7,
-          "#95633a91",
-          4,
-        );
+  for (const p of s.pins)
+    if (p.side != null && p.broken == null) {
+      column(p.x, 195, 422, 23, (p.load / p.limit) * 5, t);
+      box(p.x - 22, 199, 44, 10, 3, "#dda461", wood, 2);
+      tag(p.x, 374, "max " + p.limit, p.verb === "Brace" ? aqua : wood, 13);
     }
-    column(p.x, y, end, d.guide ? 18 : 13, load, t);
-    box(
-      p.x - (d.guide ? 19 : 12),
-      y,
-      d.guide ? 38 : 24,
-      10,
-      2,
-      "#f9bd6e",
-      wood,
-      1.6,
-    );
-    if (p.at == null) crack(p.x, p.y + 4, t, 0.6);
-  }
-}
-function ballast() {
-  box(-9, -16, 18, 32, 3, "#5b5663", deep, 2);
-  for (let j = -12; j < 11; j += 9) path([-7, j + 6, 6, j], null, "#ffd36e", 4);
-}
-function deck(d, t, scene) {
-  const { w, x, y, a } = d,
-    r = w / 2,
-    hot = Math.min(1, d.load / 5);
-  const wobble = scene.world ? 0 : Math.sin(t * 8 + d.i) * 0.008 * hot;
-  at(x, y, a + wobble, () => {
-    if (d.guide && d.next != null) {
-      for (const side of [-1, 1]) {
-        const x = side * (r - 6);
-        box(x - 5, 2, 10, 47, 2, "#89614f", ink, 1.5);
-        box(x - 8, 44, 16, 7, 2, "#f5bb69", ink, 1.6);
+  at(d.x, d.y, d.a, () => {
+    plank(0, 0, d.w, Math.max(...s.arms) / 8, t);
+    if (s.pins[2]?.broken == null && s.pins[2]) {
+      line(-71, 7, -71, 82, ink, 9);
+      line(-71, 7, -71, 82, "#b28051", 4);
+      iron(-71, 83);
+    }
+    for (const [i, name] of ["L", "R"].entries())
+      if (s.plan.includes("Counterweight " + name)) {
+        const x = i ? 143 : -143;
+        sack(x, -15);
+        sack(x, -26);
+        tag(x, -49, "+3", aqua, 13);
       }
-    }
-    if (!d.guide && d.rise) {
-      box(-d.bias - 6, 0, 12, d.rise, 3, "#d98d52", wood);
-      for (const side of [-1, 1])
-        line(-d.bias, d.rise - 6, -d.bias + side * 29, 4, wood, 4);
-    }
-    if (!d.guide) box(-d.dir * 65 - 4, -18, 8, 17, 2, "#c47843", ink, 1.5);
-    const grad = g.createLinearGradient(-r, 0, r, 0);
-    grad.addColorStop(0, "#d6a070");
-    grad.addColorStop(
-      Math.min(0.89, Math.max(0.11, 0.5 - (d.bias || 0) / w)),
-      hot > 0.8 ? "#d35837" : "#ee9554",
-    );
-    grad.addColorStop(1, "#dfab72");
-    const sag = hot * 3;
-    g.beginPath();
-    g.moveTo(-r, -7);
-    g.quadraticCurveTo(0, -7 + sag, r, -7);
-    g.lineTo(r, 6);
-    g.quadraticCurveTo(0, 6 + sag, -r, 6);
-    g.closePath();
-    fill(grad, wood, 2);
-    line(-r + 3, -4, r - 3, -4, "#ffe1a4", 2);
-    for (const s of [-1, 1]) bolt(s * (r - 10), 0);
-    const center = -(d.bias || 0);
-    crack(center, 0, t, hot);
-    if (hot > 0.62)
-      for (const sign of [1, -1])
-        path(
-          [
-            center + sign * 6,
-            5,
-            center + sign * 14,
-            -1,
-            center + sign * 13,
-            3,
-            center + sign * 24,
-            -2,
-          ],
-          null,
-          "#ffebbf",
-          1.7,
-        );
-    if (d.mass >= 3)
-      for (const j of [-1, 1])
-        box(j * (r - 24) - 4, -7, 8, 15, 2, "#827682", ink, 1);
-    if (
-      d.weight &&
-      scene.pins.some(
-        (p) => p.d === d.i && p.what === "weight" && p.broken == null,
-      )
-    )
-      at(d.dir * 79, 0, 0, ballast);
   });
-  if (!d.guide) {
-    const x = d.pivot,
-      y = d.oy + d.rise;
-    oval(x, y, 11, 11, deep, wood, 1);
-    oval(x, y, 8, 8, gold, cream, 1.5);
-    path([x - 4, y - 3, x, y + 3, x + 4, y - 3], null, ink, 2.3);
-  }
-}
-function badge(x, y, s, color = deep) {
-  const w = 14 + 7 * s.length;
-  x = Math.min(397 - w / 2, Math.max(3 + w / 2, x));
-  y = Math.max(14, Math.min(466, y));
-  box(x - w / 2, y - 10, w, 20, 8, color, cream, 1.3);
-  text(x, y + 4, s, "white", 12);
-}
-const seconds = (tick) => (tick / 120).toFixed(2).replace(/0$/, "") + "s";
-function wired(scene, t, tick) {
-  for (const p of scene.pins) {
-    if (p.broken != null) {
-      if (p.broken === p.at && tick - p.broken < 12)
-        oval(p.x, p.y, 16, 16, "#fffbb2");
-      puff(p.x, p.y, (tick - p.broken) / 45);
-      continue;
+  if (s.cargo)
+    iron(
+      s.cargo.translation().x * 40,
+      Math.min(426, s.cargo.translation().y * 40),
+    );
+  oval(200, 192, 16, 16, "#926138", wood);
+  oval(200, 192, 12, 12, gold, paper, 2);
+  path([193, 188, 200, 197, 207, 188], null, ink, 3);
+  if (!s.fold) {
+    tag(s.pins[2] ? 243 : 200, 226, "HINGE", wood, 11);
+    for (const i of [0, 1]) {
+      const x = i ? 282 : 118;
+      const extra = !i && s.arms[0] !== s.base[0];
+      tag(
+        x,
+        110,
+        (i ? "Right  " : "Left  ") +
+          (extra ? s.base[0] + " + 6 = " : "") +
+          s.arms[i],
+        deep,
+        16,
+      );
+      line(x, 126, x, 134, ink, 2);
+      path([x - 4, 131, x, 136, x + 4, 131], null, ink, 2);
     }
-    if (p.at == null) continue;
-    const { x, y } = p,
-      dir = x < 200 ? -1 : 1;
-    const rail = dir < 0 ? 8 : 392;
-    path(
-      [x, y, x + dir * 12, y + 14, rail, y + 14, rail, 477],
-      null,
-      "#7e2734",
-      3,
-    );
-    path(
-      [x, y, x + dir * 12, y + 14, rail, y + 14, rail, 477],
-      null,
-      "#fa7661",
-      1.3,
-    );
-    at(x, y, 0, () => {
-      box(-11, -8, 22, 16, 4, red, "#70263a", 1.7);
-      for (const j of [-6, 6]) line(j, -7, j, 7, "#852538", 2);
-      oval(0, 0, 3.8, 3.8, Math.sin(t * 8) > 0 ? "#fff8a2" : "#ff8974", ink, 1);
-    });
-    const shift = x < 54 ? 1 : x > 346 ? -1 : dir;
-    badge(x + shift * 32, y + 26, seconds(Math.max(0, p.at - tick)), "#ad293a");
   }
 }
-function equipment(scene, G, tick) {
-  const { k, d, m, second, b } = G;
-  if (k === "Bags" || k === "Balloons") {
-    for (const [j, n] of [m, second].entries()) {
-      if (!n) continue;
-      const q = scene.decks[n.d],
-        z = point(q, n.x - q.ox);
-      if (k === "Bags")
-        at(z.x, z.y, q.a, () => sack(0, 8 + (j && m === second ? 10 : 0)));
-      else {
-        const bx = Math.min(
-            387,
-            Math.max(13, z.x + (m === second ? (j ? 13 : -13) : 0)),
-          ),
-          by = Math.max(69, z.y - 57);
-        line(z.x, z.y, bx, by + 11, ink, 1.7);
-        oval(z.x, z.y, 5, 5, aqua, cream, 2);
-        balloon(bx, by, j ? "#55d5bb" : "#ffb55e");
+function iron(x, y) {
+  box(x - 23, y - 17, 46, 34, 5, "#5b5360", deep, 2);
+  for (const dx of [-19, 15]) box(x + dx, y - 13, 4, 26, 1, gold);
+  text(x, y + 6, "6", paper, 19);
+}
+function tower(s, t) {
+  const { decks, pins, cushions } = s;
+  for (const x of [49, 351]) {
+    box(x - 4, 108, 8, 311, 3, "#a87e62", "#8d644c");
+    for (let y = 128; y < 408; y += 37) bolt(x, y);
+  }
+  for (const d of decks) {
+    const p = pins[d.i],
+      below = decks[d.i + 1];
+    if (p.broken == null && !d.falling && !d.on) {
+      column(200, d.y + 7, below?.y - 6 || 422, 22, (p.load / p.limit) * 5, t);
+      if (below) {
+        for (const dir of [-1, 1])
+          line(200, d.y + 58, 200 + dir * 39, d.y + 7, "#a27047", 6);
+        if (!s.lost)
+          tag(
+            202,
+            d.y + 78,
+            "limit " + p.limit,
+            p.verb === "Brace" ? aqua : wood,
+            12,
+          );
       }
     }
-  }
-  if (k === "Rope") {
-    const u = point(d, m.x - d.ox);
-    if (!G.snap) {
-      line(u.x, u.y, second.x, second.y, deep, 5);
-      line(u.x, u.y, second.x, second.y, "#efc776", 2.5);
-      for (const z of [u, second]) oval(z.x, z.y, 5, 5, aqua, cream, 1.5);
-    } else puff(u.x, u.y, (tick - G.snap) / 40);
-  }
-  if (k === "Pop") {
-    const x = m.x,
-      y = m.y;
-    if (G.flash != null) {
-      puff(x, y, (tick - G.flash) / 65, true);
-      return;
+    if (!s.lost && d.y < 449) {
+      plank(200, d.y, d.w, p.load / p.limit, t);
+      if (!s.world) tag(328, d.y - 25, "load " + d.load, deep, 12);
+      if (!d.i && pins[3].broken == null && !d.falling && !d.on)
+        box(56, d.y + 7, 157, 10, 3, "#c28247", wood, 1.5);
     }
-    const dx = x > 308 || x === 300 ? -1 : 1;
-    if (b === -1) {
-      if (m.what === "weight")
-        box(x - 12, y - 34, 24, 38, 4, "#47eac148", aqua, 3);
-      else box(x - 15, y - 6, 30, 45, 4, "#47eac14c", aqua, 3);
-    } else if (!scene.world) {
-      const a = (b * Math.PI) / 4 - Math.PI / 2;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.arc(x, y, 145, a - 0.863, a + 0.863);
-      g.closePath();
-      fill("#34e4cd34", aqua, 1.6);
-      at(x, y, a, () =>
-        path([21, 0, 80, 0, 71, -6, 80, 0, 71, 6], null, aqua, 3),
+    if (!below) continue;
+    const bag = cushions[d.i];
+    if (s.lost) continue;
+    if (!s.world) {
+      g.setLineDash([4, 4]);
+      box(
+        298,
+        below.y - 85,
+        89,
+        36,
+        12,
+        "#fffae9e8",
+        bag.set ? aqua : wood,
+        1.7,
+      );
+      g.setLineDash([]);
+      text(
+        342,
+        below.y - 62,
+        bag.set ? "✓ 1×" : d.i ? "Lower" : "Upper",
+        bag.set ? aqua : ink,
+        14,
       );
     }
-    const u = x + dx * (d.guide ? 49 : 18),
-      v =
-        m.what === "weight"
-          ? x < 50
-            ? y - 75
-            : y - 44
-          : d.guide
-            ? y + 19
-            : y + 48;
-    line(x, y, u, v, aqua, 2);
-    pop(u, v, b === -1 ? 0.65 : (b * Math.PI) / 4);
-    badge(u + dx * 34, v, seconds(Math.max(0, G.t - tick)), aqua);
-  }
-  if (m.landing) {
-    const lower = scene.decks[d.next];
-    for (const side of [-1, 1]) {
-      const x = d.x + side * (d.w / 2 - 7),
-        y = lower.y - 8;
-      if (k === "Airbag") {
-        const h = G.hit ? Math.max(3, 33 * (1 - (tick - G.hit) / 63)) : 9;
-        pad(x, y, 29, h);
+    for (const x of [62, 338])
+      if (bag.set) {
+        const h =
+          bag.hit == null ? 12 : Math.max(3, 28 - (s.tick - bag.hit) * 0.6);
+        pad(x, below.y - 9, 29, h);
       }
-      if (k === "Spring") spring(x, y, G.hit ? 0 : b * 0.37);
-      if (k === "Damper") strut(x, y, Math.max(6, y - d.y - 50), G.spent);
-    }
-  } else if (k === "Damper") {
-    const u = point(d, m.x - d.ox);
-    strut(m.x + 14, m.y + 39, Math.max(5, m.y + 39 - u.y - 5), G.spent);
   }
 }
-export function paint(ctx, bg, scene, time, targets = [], picked = []) {
+export function paint(ctx, bg, s, t) {
   g = ctx;
   g.clearRect(0, 0, 400, 480);
   g.drawImage(bg, 0, 0, 400, 480);
-  const tick = scene.tick || 0;
-  stress(scene);
-  frame(scene, time, tick);
-  for (const d of scene.decks) deck(d, time, scene);
-  for (const q of scene.extras || []) at(q.x, q.y, q.a, ballast);
-  for (const [i, p] of scene.pips.entries()) {
+  if (s.hinge) lever(s, t);
+  else tower(s, t);
+  for (const p of s.pins) charge(s, p, t);
+  for (const [i, p] of s.pips.entries()) {
     const mood = p.saved
       ? "saved"
       : p.cracked
@@ -764,18 +610,6 @@ export function paint(ctx, bg, scene, time, targets = [], picked = []) {
         : p.speed > 0.08
           ? "panic"
           : "idle";
-    at(p.x, p.y, 0, () => chick(i, time, mood, p.cracks));
+    at(p.x, p.y, 0, () => chick(i, t, mood, p.cracks));
   }
-  wired(scene, time, tick);
-  for (const z of scene.gear || []) equipment(scene, z, tick);
-  for (const target of targets) {
-    const m = marker(target),
-      used = picked.includes(target);
-    const r = 13 + Math.sin(time * 5);
-    oval(m.x, m.y, r + 3, r + 3, "#fffbd2ab");
-    oval(m.x, m.y, r, r, used ? "#23564f" : aqua, "white", 2);
-    text(m.x, m.y + 4, used ? "✓" : "+", cream, 15);
-  }
-  for (const m of picked)
-    if (!targets.includes(m)) oval(m.x, m.y, 7, 7, aqua, cream, 2);
 }

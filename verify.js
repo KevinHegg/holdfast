@@ -1,69 +1,48 @@
 import assert from "node:assert/strict";
-import { ready, simulation, moves } from "./sim.js";
-import { levels } from "./levels.js";
-import { plans } from "./solutions.js";
+import { levels, cases } from "./levels.js";
+import { ready, simulation } from "./sim.js";
 await ready;
-function score(l, plan, early = false) {
-  const s = simulation(l, plan);
-  let failed = false;
-  while (!s.step())
-    if (early && s.tick % 10 === 0 && s.pips.some((p) => p.cracked)) {
-      failed = true;
-      break;
-    }
-  const n = failed ? -1 : s.pips.filter((p) => p.saved).length;
-  s.world.free();
-  return n;
-}
 for (const [i, l] of levels.entries()) {
-  assert.equal(new Set(l.hand).size, 5);
-  assert(l.hand.filter((k) => ["Airbag", "Spring"].includes(k)).length <= 1);
-  const n = l.towers.reduce(
-    (a, t) => a + (t.count || t.counts.reduce((x, y) => x + y)),
-    0,
-  );
-  const groups = l.hand.map((k) => [...moves(l, k)]);
-  const all = groups.flat();
-  const empty = score(l, []);
-  let balloon = -1,
-    best = -1,
-    witness;
-  for (const p of all) {
-    const v = score(l, [p]);
-    if (p[0] === "Balloons") balloon = Math.max(v, balloon);
-    if (v > best) {
-      best = v;
-      witness = p;
+  const count = [0, 0, 0],
+    wins = [0, 0, 0],
+    half = [0, 0, 0],
+    success = [];
+  let empty;
+  for (const plan of cases(l)) {
+    const s = simulation(l, plan);
+    while (!s.step()) {}
+    const n = s.pips.filter((p) => p.saved).length,
+      total = s.pips.length;
+    const k = plan.length;
+    count[k]++;
+    if (!k) {
+      empty = n;
+      assert(n * 3 <= total);
     }
-  }
-  console.log(
-    i + 1,
-    JSON.stringify({ n, empty, best, balloon, witness, singles: all.length }),
-  );
-  assert(empty * 3 <= n && best < n);
-  const pairs = new Set();
-  for (const pair of plans[i]) {
-    for (const p of pair)
-      assert(all.some((q) => JSON.stringify(q) === JSON.stringify(p)));
-    assert.equal(score(l, pair), n);
-    pairs.add(
-      pair
-        .map((p) => p[0])
-        .sort()
-        .join("+"),
+    if (n * 2 >= total) half[k]++;
+    if (n === total) {
+      wins[k]++;
+      success.push(plan.join(" + "));
+    }
+    // Scoring invariants independent of the positions at rest.
+    assert.equal(
+      n,
+      s.fold || s.lost
+        ? 0
+        : s.pins[1]?.reason === "overload" && !s.hinge
+          ? 6
+          : total,
+      JSON.stringify(plan),
     );
+    s.world.free();
   }
-  assert(pairs.size >= 2);
-  if (i === 3) {
-    let count = 0;
-    for (let a = 0; a < 5; a++)
-      for (let b = a + 1; b < 5; b++)
-        for (const p of groups[a])
-          for (const q of groups[b]) {
-            if ([p, q].some((t) => t[0] === "Pop" && t[2] === -1)) continue;
-            count++;
-            assert(score(l, [p, q], true) < n, JSON.stringify([p, q]));
-          }
-    console.log("Cut Loose: all", count, "non-SEVER pairs fail");
+  console.log(l.name, { empty, count, wins, half, success });
+  assert(wins[2] >= 2);
+  if (!i) assert(wins[1] > 0);
+  else {
+    assert.equal(wins[1], 0);
+    assert(wins[2] * 5 < count[2]);
   }
+  if (i === 1) assert(success.includes("Delay A + Brace B"));
+  if (i === 2) assert(success.every((t) => /Cushion|Sever/.test(t)));
 }

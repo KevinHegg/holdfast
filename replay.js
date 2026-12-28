@@ -1,66 +1,43 @@
-import { plans } from "./solutions.js";
-import { levels } from "./levels.js";
+import { levels, cases } from "./levels.js";
 import { ready, simulation } from "./sim.js";
-export const cases = plans
-  .flatMap((list, i) => [[], ...list].map((plan) => [i, plan]))
-  .concat([
-    [3, [["Rope", 1, 1]]],
-    [
-      5,
-      [
-        ["Pop", 2, -1, 210],
-        ["Bags", 1, 4],
-      ],
-    ],
-    [
-      6,
-      [
-        ["Balloons", 0, 2],
-        ["Pop", 4, 0, 150],
-      ],
-    ],
-    [
-      6,
-      [
-        ["Damper", 2],
-        ["Spring", 1, 1],
-      ],
-    ],
-  ]);
+export const runs = levels.flatMap((l, i) =>
+  Array.from(cases(l), (plan) => [i, plan]),
+);
 export async function replay(i, reverse = false) {
   await ready;
-  const [n, plan] = cases[i];
-  const reversed = [...plan].reverse().map((move) => {
-    const [k, a, b] = move;
-    return ["Bags", "Balloons"].includes(k) ? [k, b, a] : move;
-  });
-  const s = simulation(levels[n], reverse ? reversed : plan);
+  const [n, plan] = runs[i],
+    s = simulation(levels[n], reverse ? [...plan].reverse() : plan);
   const trace = [];
-  let done;
   do {
-    done = s.step();
-    trace.push(
-      [...s.decks, ...s.pips, ...s.extras]
-        .map((p) => {
-          const v = p.body.linvel();
-          return [
-            p.x,
-            p.y,
-            p.a,
-            v.x,
-            v.y,
-            p.body.angvel(),
-            p.cracks,
-            p.cracked,
-            p.saved,
-          ];
-        })
-        .concat(
-          s.pins.map((p) => [p.broken, p.cascade]),
-          s.gear.map((g) => [g.spent, g.snap, g.flash, g.hit, g.stroke]),
-        ),
-    );
-  } while (!done);
+    const done = s.step();
+    const bodies = [...s.decks, ...s.pips];
+    if (s.cargo) bodies.push({ body: s.cargo });
+    trace.push([
+      ...bodies.map((p) => {
+        const b = p.body,
+          pos = b.translation(),
+          v = b.linvel();
+        return [
+          pos.x,
+          pos.y,
+          b.rotation(),
+          v.x,
+          v.y,
+          b.angvel(),
+          p.load,
+          p.cracks,
+          p.cracked,
+          p.saved,
+        ];
+      }),
+      ...s.pins.map((p) => [p.broken, p.fired, p.load]),
+      ...s.cushions.map((c) => c.hit),
+      s.fold,
+      s.lost,
+      s.events.length,
+    ]);
+    if (done) break;
+  } while (true);
   s.world.free();
   return trace;
 }
