@@ -1,61 +1,66 @@
-import { simulation, ready, valid } from "./sim.js";
-import { levels, plans } from "./levels.js";
-
-export function cases(i) {
-  const [left, right] = plans[i];
-  const extra = [
+import { plans } from "./solutions.js";
+import { levels } from "./levels.js";
+import { ready, simulation } from "./sim.js";
+export const cases = plans
+  .flatMap((list, i) => [[], ...list].map((plan) => [i, plan]))
+  .concat([
+    [3, [["Rope", 1, 1]]],
     [
-      [["Plank", 96, 348]],
-      [["Plank", 66, 228]],
-      [["Beam", 96, 366, 90]],
-      [["Boulder", 96, 72]],
-      [["Plank", 96, 296, 15]],
-    ],
-    [[["Plank", 96, 185]], [["Balloon", 304, 210]]],
-    [[["Plank", 96, 267]], [["Jack", 94, 273, 355]]],
-    [
+      5,
       [
-        ["Beam", 96, 260],
-        ["Boulder", 96, 75],
+        ["Pop", 2, -1, 210],
+        ["Bags", 1, 4],
       ],
-      [["Plank", 304, 225]],
     ],
-    [[["Plank", 304, 371]]],
-  ];
-  return [[], [left], [right], [left, right], ...extra[i]];
-}
+    [
+      6,
+      [
+        ["Balloons", 0, 2],
+        ["Pop", 4, 0, 150],
+      ],
+    ],
+    [
+      6,
+      [
+        ["Damper", 2],
+        ["Spring", 1, 1],
+      ],
+    ],
+  ]);
 export async function replay(i, reverse = false) {
   await ready;
-  const level = levels[i],
-    results = [];
-  for (const plan of cases(i)) {
-    if (!valid(level, plan)) throw Error("Invalid " + JSON.stringify(plan));
-    const s = simulation(level, reverse ? [...plan].reverse() : plan);
-    const trace = [];
-    let done;
-    do {
-      done = s.step();
-      trace.push(s.line);
-      for (const p of s.items) {
-        const v = p.body.linvel();
-        trace.push(
-          p.x,
-          p.y,
-          p.angle,
-          v.x,
-          v.y,
-          p.body.angvel(),
-          p.pin || 0,
-          p.cracks || 0,
-          p.broken || 0,
-          p.load || 0,
-          p.bolts || 0,
-        );
-      }
-    } while (!done);
-    const flags = s.pips.map((p) => +p.saved).join("");
-    results.push({ plan, tick: s.tick, flags, trace });
-    s.world.free();
-  }
-  return results;
+  const [n, plan] = cases[i];
+  const reversed = [...plan].reverse().map((move) => {
+    const [k, a, b] = move;
+    return ["Bags", "Balloons"].includes(k) ? [k, b, a] : move;
+  });
+  const s = simulation(levels[n], reverse ? reversed : plan);
+  const trace = [];
+  let done;
+  do {
+    done = s.step();
+    trace.push(
+      [...s.decks, ...s.pips, ...s.extras]
+        .map((p) => {
+          const v = p.body.linvel();
+          return [
+            p.x,
+            p.y,
+            p.a,
+            v.x,
+            v.y,
+            p.body.angvel(),
+            p.cracks,
+            p.cracked,
+            p.saved,
+          ];
+        })
+        .concat(
+          s.pins.map((p) => [p.broken, p.cascade]),
+          s.gear.map((g) => [g.spent, g.snap, g.flash, g.hit, g.stroke]),
+        ),
+    );
+  } while (!done);
+  s.world.free();
+  return trace;
 }

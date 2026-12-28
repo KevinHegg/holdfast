@@ -1,46 +1,70 @@
-# Holdfast · Playtest revision
+# Holdfast v3 · Rescue engineering
 
-[Play the five puzzles](https://kevinhegg.github.io/holdfast/)
+**Holdfast is about reading load paths and interrupting a failure sequence.**
 
-## Rescue tests
+The biggest change is placement. Each tool fits specific structural mounts. You can still drag, but the simulation receives exact mount IDs. A catch belongs to a receiving floor, a rope to a beam and a hook, a counterweight to an end. Aiming in empty sky creates nothing. This trades freeform building for a legible puzzle and makes an exhaustive search of legal single moves possible.
 
-| Level | No props | Best single | Two props | Timed hazard |
-| --- | ---: | ---: | ---: | --- |
-| Splinter Steps | 0/7 | 4/7 | 7/7 | Weight-triggered break only |
-| Ice Run | 0/7 | 4/7 | 7/7 | Hay rises 106 px at 1.8 s |
-| Rockfall | 1/7 | 5/7 | 7/7 | A boulder rolls off its ledge at 1.3 s |
-| The High Tide | 0/7 | 4/7 | 7/7 | Hay rises 133 px at 1.5 s |
-| Against the Clock | 1/8 | 5/8 | 8/8 | A sweep releases two deck latches at 3.0 s |
+## Rescue checks · spoilers
 
-**Why these are exact maxima.** The center truss divides two independent Rapier worlds. Each has its own seeded generator, bodies, hazards and settling check. A prop and its motion stay in one bay. The other bay always reproduces its empty score. The best possible score on either side is therefore its full group plus the other side’s empty score. Tests reached that bound on both sides of all five puzzles using one prop each. This covers the maximum without sampling every pixel or angle. The tradeoff is that debris cannot cascade between groups. Chain reactions happen within each bay.
+Each score counts intact Pips. Empty and single runs use the same simulation as play, with the two-tool launch requirement bypassed for testing. Best single is the maximum over **1,108** moves including both Pop modes, all timers, directions, hooks, splits and stacks. The last column lists distinct winning pairs. [Exact placements](solutions.js) use zero-based indices.
 
-## Bolts, load and breakage
+| Level | Empty | Best single | Singles tried | Lazy pair | Full score | Winning pairs |
+|---|---:|---|---:|---|---:|---|
+| 1 Soft Landing | 0/5 | 3 Airbag | 96 | N/A | 5/5 | Airbag + Damper, Balloons + Airbag |
+| 2 Long Lever | 0/5 | 3 Bags | 82 | N/A | 5/5 | Bags + Rope, Balloons + Bags |
+| 3 Aftershock | 0/7 | 4 Spring | 180 | N/A | 7/7 | Spring + Damper, Balloons + Spring |
+| 4 Cut Loose | 0/5 | 4 Balloons | 107 | N/A | 5/5 | SEVER + Rope, SEVER + Bags |
+| 5 Double Drop | 0/7 | 5 Airbag | 106 | N/A | 7/7 | Rope + Airbag, Balloons + Damper, Damper + Airbag |
+| 6 Backswing | 1/7 | 6 Balloons | 160 | N/A | 7/7 | SEVER + Bags, Balloons + Damper |
+| 7 Last Resort | 0/8 | 6 Balloons | 217 | N/A | 8/8 | Balloons + SHOVE, Balloons + Spring |
+| 8 The Last Pin | 0/7 | 5 Balloons | 160 | N/A | 7/7 | SEVER + Balloons, SEVER + Bags |
 
-- Each end samples its two corners and midpoint against decks, ledges and the ground. A connector bridges up to 4 logical pixels along either axis. Solid overlap blocks placement. Horizontal or vertical placement can snap to a nearby surface within 12 px. Decorative rails, Pips, wheels and other props provide no bolts.
-- No bolt means a dynamic body. Stone and ground hold a brace fixed. A bolt on movable wood uses a fixed joint to that body. If a brittle floor or latch breaks, its bolts release and capacity is recomputed.
-- A single bolt carries **19** simulation force units. Two bolts carry **125**. The prototype sums normal contact impulses per tick, multiplies by 120 and includes the weight of moving boards fastened to fixed braces. The filtered load retains 94% of its previous value and adds 6% of each new sample. Ten consecutive ticks over capacity snap a brace. Brittle floors fail above 2.4 units for 18 ticks.
-- Flex, bleaching, splinters and falling fragments are visual. The collision shape stays rigid until the break disables it. On Splinter Steps, one bolt snapped at tick 91 under a three-Pip landing. A two-bolt span held. On Rockfall the boulder snapped even a two-bolt plank at tick 264.
+No hand contains a plank, board or two surfaces. Even counting the Airbag and Spring as surfaces, every hand contains at most one. N/A means there are zero legal lazy pairs. The test checks this directly.
 
-## Replay and scoring
+### Does order actually matter?
 
-The build pins deterministic Rapier 2D 0.21.0. Worlds run at 120 Hz with eight solver iterations, 40 px/m and 16 m/s² gravity. Stable insertion order, integer seeds, snapped inputs and a fixed trigonometry table keep rendering out of the physics. The first real second plays at 0.35×. Normal, 4× and skip consume identical ticks. Each side stops after 90 quiet ticks following scheduled motion or at tick 1,440. The Jack travels 78 px over 60 ticks beginning at 2.0 s.
+- **Cut Loose** has a striped 12-unit weight. All 2,280 legal two-tool setups without SEVER failed. Cutting the weight lets the short side settle against its catch.
+- **Double Drop** loses the first support at tick 60. Without intervention the next post shears at 121, well before its scheduled tick 252, and the unwired base goes at 150. The rope and lower Airbag preserve the base. Of 2,563 setups, 68 saved everyone. In 32 of those the middle post still sheared early. Players can let part of the building collapse.
+- **Backswing** with split Bags saved seven when the opposite pin was cut at 0.75 s, five at 1.75 s. Once the original 1.6 s charge has fired, steering comes too late. The paired notch gives a 0.55 rad/s initial lean toward the first cut.
+- **Last Resort** had 12 full saves in 13,862 setups. With split Balloons the upward Pop saved eight at 0.75 s and six at 1.25 s. Across both chain levels no full save allowed an unwired foundation to shear. Searches stop a losing trial once any shell is permanently cracked.
+- **The Last Pin** fires two supports at 0.45 and 0.50 s. The winning ballast cuts use the earliest 0.25 s setting. Splitting a second tool is essential to the two documented solutions.
 
-A Pip is saved if its center finishes above the current hay line and it has been pinned for fewer than 36 consecutive ticks. Pinning requires support below and movable debris above. An impact over 0.65 impulse units adds one of three crack stages with a 15-tick cooldown. Shell damage is a visible warning. The final pose reflects the final score, so a Pip can recover after a hard landing.
+These counts measure the size of the solution space, not human difficulty. Timer, aim and direction variants can produce identical failures. The late levels deserve more playtesting, especially whether players can discover the narrow timing window on 7.
 
-**Verification.** All 32 scenarios matched on Node 24.24, Firefox 162.0.1 and WebKit 27.2 on one Linux host. The tests compare positions, angles, velocities, pinning, cracks, break times, loads, bolt counts and hay height at every tick plus stop times and individual outcomes. Node also repeats each run and reverses placement order. The UI tests play every perfect rescue with WebKit touch at 390 × 844 and Firefox mouse at 1280 × 924. No physical phone was tested.
+## Prop tuning
 
-**What surprised me.** A pile of rollers can keep the entire group above the original hay line after the deck collapses. Rising hay makes that temporary refuge matter. The Jack can also get a group clear of a rolling boulder that breaks a fully bolted span.
+Units are Rapier world units with 40 board pixels per metre. The controls abbreviate names to fit a phone.
 
-<details><summary>Verified solutions · spoilers</summary>
+| Tool | Rule and tradeoff |
+|---|---|
+| Airbag | Paired pads on a landing trigger once at a gap of 34 px or less and closing speed above 1 m/s. Braking force is 47 × closing speed, capped at 212, for up to 63 ticks (0.525 s). The pads deflate. |
+| Damper Strut | Guided compression resists at 23 × closing speed up to 66 force, with 112 px travel and 3.6 mass limit. At a hinged post it applies a restoring torque of 620 per radian plus 48 per rad/s. It gives out past 19 px downward travel or mass 8. |
+| Springboard | Fires once inside 7 px above the landing when closing faster than 1 m/s. Returns 26% of relative speed to the deck and 34% to riders. Angle adds −5.7, 0 or +5.7 m/s sideways to riders. |
+| Pop Charge | Teal timer cycles through 0.25, 0.75, 1.25, 1.75 and 2.25 s. SEVER removes a support or detaches striped ballast. SHOVE uses four directions, a 98.9° cone and 20–145 px range. Impulse falls linearly toward zero at 180 px. Guided sites use mass × 13, hinge sites 18 for beams or 0.55 for Pips before falloff. |
+| Balloon Pair | Two independently mounted upward forces of 16 each. Stack for vertical braking or split to steer two arms. |
+| Steering Rope | A Rapier rope joint uses the original distance plus 1 px slack. Hook must be within 180 horizontal px. After the post breaks, weight on a guide or absolute gravitational moment at a hinge above 67, or rotation over 5.2 rad/s, snaps it. |
+| Sandbags | Two strapped stacks of mass 1.55 each, friction 2.2 with maximum combine. Split or stack. They add torque and grip but also burden dampers. |
 
-Coordinates use global board pixels. Each column alone rescues its full group. The Balloon coordinate is its targeting point.
+All seven tools feature in full rescues. Balloons were strongest in my tests, matching the best single score on seven levels. Splitting them initially solved an entire hinge puzzle alone. The heavier arm fixed that. Rope is forgiving on light loads. Bags shine on hinges and are poor brakes on vertical drops. Airbag and Damper are easy to understand but cannot carry the late puzzles alone. Spring is the weakest **directional** choice. Straight up worked in the reference solutions. Sideways shots easily throw a Pip off a safe floor. SHOVE is more sensitive to timing than SEVER. The optional Jack, Wedge and Crumple Scaffold are absent from this build.
 
-| Level | Left | Right |
-| --- | --- | --- |
-| Splinter Steps | Plank (96, 228) | Beam (304, 301) |
-| Ice Run | Beam (96, 188) | Balloon (230, 282) |
-| Rockfall | Jack (96, 267) | Beam (304, 227) |
-| The High Tide | Beam (96, 260) | Plank (304, 248) |
-| Against the Clock | Beam (96, 204) | Jack (304, 371) |
+## Physics and scoring
 
-</details>
+Gravity is 16 m/s² downward. Rapier runs at 120 Hz with six solver iterations. Each Pip has radius 0.4 m and mass 0.21. Guided decks translate vertically. Hinged arms rotate on explicit revolute joints. The rear framing is illustrative. Heat, sag, cracks and dust estimate load from deck mass, riders, ballast, mounted weights, lift and supported floors above. They convey approximate strain, not a stress solver. Red wiring marks scheduled cuts only. A post that shears early loses its charge. No collapse paths or survival predictions are drawn.
+
+A closing speed above 4.1 m/s at the receiving floor can shear its post. A hard landing above 6.3 m/s cracks riders on that deck. A Pip also cracks if its downward velocity drops by more than 6.3 m/s in one tick or its center reaches the hay at y = 412. Smaller hits over 2.5 add up to three cosmetic hairlines, at least 15 ticks apart. An intact shell above the hay at the end scores one. A cracked Pip stays dizzy. The crush rule uses impact, with no separate long-duration pressure model.
+
+The first real second plays at 0.35×. The teal Pop adds a short 0.24× beat after the opening slow motion. Playback can run at 4× or skip through every remaining tick. The run ends after 66 quiet ticks following the final scheduled event or at 960 ticks (8 simulated seconds).
+
+## Reproducibility
+
+The deterministic Rapier 2D WASM package is pinned to 0.21.0. Each trial creates a fresh world in fixed order. A seeded integer generator supplies tiny initial Pip velocities. Tools and interchangeable split mounts are sorted before body creation. All decisions use integer tick deadlines. Display frames, canvas trigonometry, blinking, dust and Web Audio never feed back into the solver.
+
+29 replays covering empty boards, 17 wins and four additional trials matched over **16,474 ticks** after the final timing change. Tests compared positions, rotations, velocities, damage, pin events and tool state at every tick in Node, Firefox 162.0.1 and WebKit 27.2. Reversing tool order and interchangeable placements also matched in Node. Browser UI tests use 390 × 844 touch and 1280 × 924 mouse. These are Linux browser tests. They cannot certify every phone, OS or future engine version.
+
+## Level format
+
+In [levels.js](levels.js), add a stage with name, hint, five space-separated tool keys and towers in construction order. Board coordinates start at the upper left. Times in seconds round to the nearest tick.
+
+- `T(x, ys, counts, times, options)` creates guided floors from top to bottom. Parallel arrays give heights, Pip counts and post deadlines. An omitted deadline leaves the post unwired. Use `wide` or `masses` for a broad frame or heavier floors.
+- `F(x, y, bias, time, count, options)` sets the hinge offset, primary cut and population. Positive bias lengthens the right arm. Options include `rise` for the hinge drop, `mass`, `other` for a second timed pin and `weight` for detachable ballast with a reverse-biased hinge.
+- Array position supplies the alternating archetype label and seed. Append in alternating order. Add two winning plans with different pairs to solutions.js. A move stores tool, mount, optional second mount or mode, and optional timer tick. See `choices` and `moves` in sim.js for enumeration. Extend the campaign-specific test assertions when adding levels.

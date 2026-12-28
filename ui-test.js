@@ -1,5 +1,7 @@
 import { webkit, firefox } from "playwright";
-import { plans, levels } from "./levels.js";
+import { levels } from "./levels.js";
+import { plans } from "./solutions.js";
+import { build, marker, choices } from "./sim.js";
 import assert from "node:assert/strict";
 for (const engine of [webkit, firefox]) {
   const mobile = engine === webkit;
@@ -21,51 +23,67 @@ for (const engine of [webkit, firefox]) {
     const click = async (selector) =>
       mobile ? p.tap(selector) : p.click(selector);
     const rect = await p.locator("#scene").boundingBox();
-    for (const [i, plan] of plans.entries()) {
-      for (const [key, x, y, a = 0] of plan) {
-        const selector = '[data-key="' + key + '"]';
-        const X = rect.x + (rect.width * x) / 400,
-          Y = rect.y + (rect.height * y) / 480;
-        if (mobile) {
-          await click(selector);
-          await p.touchscreen.tap(X, Y);
-        } else {
-          const r = await p.locator(selector).boundingBox();
-          await p.mouse.move(r.x + 25, r.y + 35);
-          await p.mouse.down();
-          await p.mouse.move(X, Y, { steps: 8 });
-          await p.mouse.up();
-        }
-        for (let j = 0; j < a; j += 15) await click("#right");
-        await click("#confirm");
+    const tap = async (pt) => {
+      const x = rect.x + (pt.x * rect.width) / 400,
+        y = rect.y + (pt.y * rect.height) / 480;
+      if (mobile) await p.touchscreen.tap(x, y);
+      else await p.mouse.click(x, y);
+    };
+    async function shot(name) {
+      if (mobile && process.env.SHOTS) {
+        await p.waitForTimeout(220);
+        await p.screenshot({ path: "/tmp/" + name + ".png" });
       }
-      await click("#release");
-      if (i % 2 === 0) await click("#skip");
-      else await click("#speed");
-      await p.waitForSelector("#next");
-      const score = await p.innerText("h2");
-      console.log(engine.name(), i, score);
-      assert(
-        score.startsWith(levels[i].parts.filter((q) => q.pip).length + " of"),
-      );
-      await click("#inspect");
-      await click("#results");
-      await click("#next");
     }
-    await click("#levels");
-    await click('[data-level="4"]');
-    await click("#release");
-    await click("#skip");
-    await p.waitForSelector("#inspect");
-    assert((await p.innerText("h2")).startsWith("1 of 8"));
-    await click("#retry");
-    assert((await p.innerText("#time")).includes("frozen"));
-    await click("#levels");
-    await click("#back");
+    await shot("first");
     await click("#help");
     await click("article button");
+    await click("#levels");
+    await shot("levels");
+    await click("#back");
+    for (const [i, list] of plans.entries()) {
+      const scene = build(levels[i]);
+      if (i === 6) await shot("late");
+      for (const [j, plan] of list.entries()) {
+        assert(await p.isDisabled("#release"));
+        for (const [k, a, b, t] of plan) {
+          await click('[data-key="' + k + '"]');
+          const nodes = choices(scene, k);
+          await tap(marker(nodes[a]));
+          if (k === "Rope") await tap(scene.hooks[b]);
+          if (["Bags", "Balloons"].includes(k)) await tap(nodes[b]);
+          if (k === "Pop") {
+            if (b !== -1) await click("#options button:first-child");
+            for (let u = 90; u !== t; u = u === 270 ? 30 : u + 60)
+              await click("#options button:last-child");
+            if (!j) await shot("pop" + i);
+          }
+          await click("#confirm");
+        }
+        await click("#release");
+        if (i === 0 && !j) await click("#speed");
+        else await click("#skip");
+        await p.waitForSelector("#next");
+        const label = await p.innerText("article h2");
+        console.log(engine.name(), i + 1, j, label);
+        assert.equal(
+          label,
+          scene.pips.length + " of " + scene.pips.length + " Pips saved",
+        );
+        if (i === 6) await shot("result");
+        await click("#inspect");
+        await click("#results");
+        await click(j === list.length - 1 ? "#next" : "#retry");
+      }
+    }
+    await p.setViewportSize({ width: 375, height: 667 });
+    await click("#levels");
+    await click('[data-level="7"]');
+    await click('[data-key="Pop"]');
+    await shot("short");
+    await click("#remove");
+    await click("#reset");
     assert.deepEqual(errors, []);
-    console.log("navigation and retry passed");
   } finally {
     await browser.close();
   }

@@ -30,7 +30,9 @@
         <div id="lesson"></div>
         <div id="tray"></div>
         <div id="actions">
-          <button id="release"><span>▶</span> Release</button>
+          <button id="release">
+            <span class="plunger"></span> Fire sequence
+          </button>
         </div>
         <div id="playback" class="pair" hidden>
           <button id="speed">4× Faster</button
@@ -38,10 +40,9 @@
         </div>
         <button class="primary" id="results" hidden>Show results</button>
         <div id="edit" hidden>
-          <button id="remove">Remove</button
-          ><button id="left" aria-label="Rotate left">↶</button
-          ><button id="right" aria-label="Rotate right">↷</button
-          ><button id="confirm">Place ✓</button>
+          <button id="remove">Remove</button>
+          <div id="options"></div>
+          <button id="confirm">Set ✓</button>
         </div>
       </footer>
       <aside hidden><article></article></aside>

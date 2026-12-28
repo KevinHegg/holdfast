@@ -2,18 +2,9 @@ import Phaser from "phaser";
 import "@fontsource/fredoka/latin-600.css";
 import "@fontsource/nunito/latin-700.css";
 import "./style.css";
-import {
-  ready,
-  simulation,
-  valid,
-  prop,
-  preview,
-  nearest,
-  rate,
-} from "./sim.js";
-import { levels, sizes } from "./levels.js";
-import { icon, paint, landscape, handle } from "./art.js";
-
+import { build, marker, choices, rig, ready, simulation, rate } from "./sim.js";
+import { levels, tools } from "./levels.js";
+import { paint, icon, landscape } from "./art.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   scene = $("#scene"),
@@ -32,287 +23,277 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 resize();
-let speed = 1,
-  skip = false,
+let index = 0,
   level,
-  index,
+  sceneData,
   plan,
   draft,
   drag,
   sim,
   elapsed,
   acc,
-  done;
-const instructions = {
-  Balloon: "Tether to the nearest Pip or piece",
-  Boulder: "Falls on release",
-  Jack: "Expands at 2.0s",
-};
-function placements() {
-  return draft ? [...plan.filter((p) => p[0] !== draft[0]), draft] : plan;
+  done,
+  skip,
+  speed,
+  beat,
+  audio;
+const two = (k) => ["Balloons", "Bags", "Rope"].includes(k);
+const mode = () => draft?.[0];
+function placed() {
+  return draft && draft[1] != null && (!two(mode()) || draft[2] != null)
+    ? [...plan.filter((p) => p[0] !== mode()), draft]
+    : plan.filter((p) => p[0] !== mode());
 }
+function targets() {
+  if (!draft) return [];
+  const [k, a, b] = draft;
+  if (k === "Rope" && a != null && b == null)
+    return sceneData.hooks.filter(
+      (h) => Math.abs(sceneData.mounts[a].x - h.x) < 180,
+    );
+  return choices(sceneData, k);
+}
+function selected() {
+  if (!draft) return [];
+  const [k, a, b] = draft,
+    nodes = choices(sceneData, k);
+  return [
+    nodes[a],
+    two(k) && (k === "Rope" ? sceneData.hooks[b] : nodes[b]),
+  ].filter(Boolean);
+}
+const lesson = () => level.hint;
 function reset(i = index) {
   index = i;
   level = levels[i];
+  sceneData = build(level);
   plan = [];
   draft = drag = null;
   sim?.world.free();
   sim = null;
-  elapsed = acc = 0;
-  done = false;
+  elapsed = acc = beat = 0;
   speed = 1;
-  skip = false;
-  $("#speed").textContent = "4× Faster";
-  article.innerHTML = "";
+  skip = done = false;
   panel.hidden = true;
+  article.innerHTML = "";
   $("h1").textContent = level.name;
-  $("#level").textContent = "LEVEL 0" + (i + 1) + " / 0" + levels.length;
-  $("#time").textContent = "Ⅱ  Time frozen";
-  $("#hint").textContent = "";
-  $("#release").innerHTML = "<span>▶</span> Release";
+  $("#level").textContent =
+    String(i + 1).padStart(2, "0") +
+    " / " +
+    String(levels.length).padStart(2, "0") +
+    "  ·  " +
+    level.kind.toUpperCase();
+  $("#time").textContent = "❚❚  Frozen";
+  $("#speed").textContent = "4× Faster";
+  tray.replaceChildren();
+  for (const k of level.hand) {
+    const b = document.createElement("button");
+    b.dataset.key = k;
+    b.innerHTML = "<canvas></canvas>" + k;
+    b.setAttribute("aria-label", k + " · " + tools[k][0]);
+    icon(b.firstChild, k);
+    tray.append(b);
+    b.onpointerdown = (e) => {
+      if (b.disabled || !e.isPrimary) return;
+      start(k);
+      begin(e);
+    };
+    b.onclick = (e) => {
+      if (!e.detail) start(k);
+    };
+  }
   ui();
 }
 function ui() {
-  const ok = valid(level, placements());
-  $("#results").disabled = !done;
-  $("#actions").hidden = !!draft || !!sim;
+  const k = mode(),
+    enough = plan.length === 2;
+  const complete = draft && draft[1] != null && (!two(k) || draft[2] != null);
+  for (const b of tray.children) {
+    const used = plan.some((p) => p[0] === b.dataset.key);
+    b.className = k === b.dataset.key ? "selected" : used ? "placed" : "";
+    b.disabled = !!sim || (!used && enough);
+  }
   $("#reset").hidden = !!sim;
+  $("#actions").hidden = !!draft || !!sim;
+  $("#edit").hidden = !draft;
   $("#playback").hidden = !sim || done;
   $("#results").hidden = !done;
-  $("#lesson").textContent = sim
-    ? done
-      ? "Tap Show results for each Pip’s outcome."
-      : "Speed changes playback only."
-    : draft
-      ? ["Plank", "Beam"].includes(draft[0])
-        ? "Touch an end to stone or wood. Red ends are loose."
-        : instructions[draft[0]]
-      : [
-          "Touch the ledges with both ends for a stronger span.",
-          "Ice slides. Watch the rising hay line.",
-          "Watch the boulder’s path and the Jack’s timing.",
-          "Heavy stacks can snap a one-bolt support.",
-          "The red sweep and both latches fire together.",
-        ][index];
-  let cue = "";
+  $("#release").disabled = !enough;
+  $("#confirm").disabled = !complete;
+  $("#remove").textContent = plan.some((p) => p[0] === k) ? "Remove" : "Cancel";
+  $("#instruction").textContent = done
+    ? "Inspect the final scene"
+    : sim
+      ? "Firing sequence in progress"
+      : draft
+        ? k === "Rope"
+          ? draft[1] == null
+            ? "Steer · Pick a beam end"
+            : draft[2] == null
+              ? "Steer · Pick a high anchor"
+              : "Rope ready · tap to retie"
+          : two(k)
+            ? tools[k][0] +
+              " · " +
+              (complete
+                ? "Pair ready"
+                : draft[1] == null
+                  ? "Pick the first pad"
+                  : "Pick another pad or stack")
+            : k === "Pop"
+              ? "Pop · Tap mode or timer to change"
+              : tools[k][0] + " · Tap a highlighted mount"
+        : plan.length
+          ? enough
+            ? "Both props set. Ready to fire?"
+            : "One prop set. Choose one more."
+          : "Implosion armed · " +
+            sceneData.pips.length +
+            " Pips inside · two props";
+  $("#lesson").textContent = done
+    ? "View the score to retry or advance."
+    : sim
+      ? "Skip still runs every physics step."
+      : k
+        ? tools[k][1]
+        : lesson();
+  $("#hint").textContent = sim ? "" : k ? tools[k][1] : lesson();
+  $("#options").hidden = !draft;
+  $("#options").replaceChildren();
   if (draft) {
-    const p = preview(level.parts, draft);
-    cue = !ok
-      ? "Keep clear of pieces and truss"
-      : p.brace
-        ? [
-            "Loose · falls on release",
-            "1 bolt · weak cantilever",
-            "2 bolts · strong span",
-          ][p.bolts]
-        : instructions[draft[0]];
-  }
-  $("#edit").hidden = !draft;
-  $("#confirm").disabled = !ok;
-  $("#left").disabled = $("#right").disabled = ["Balloon", "Boulder"].includes(
-    draft?.[0],
-  );
-  $("#instruction").innerHTML =
-    (sim
-      ? done
-        ? "Inspect the final scene"
-        : "Watch the Pips"
-      : draft
-        ? cue
-        : plan.length === 2
-          ? "Ready to release!"
-          : plan.length
-            ? "Add a prop or release"
-            : "Brace both sides") +
-    "<em>" +
-    (sim
-      ? done
-        ? ""
-        : "Up to 12 s"
-      : draft
-        ? draft[3] + "°"
-        : plan.length + " / 2 placed") +
-    "</em>";
-  for (const button of tray.children) {
-    const key = button.dataset.key,
-      used = plan.some((p) => p[0] === key);
-    button.disabled = !!sim || (!used && plan.length >= 2);
-    button.className = key === draft?.[0] ? "selected" : used ? "placed" : "";
-  }
-}
-function start(key) {
-  draft = [
-    ...(plan.find((p) => p[0] === key) || [
-      key,
-      plan.some((p) => p[1] < 200) ? 304 : 96,
-      380,
-      0,
-    ]),
-  ];
-  if (!valid(level, placements())) {
-    for (let y = 400; y >= 60; y -= 5) {
-      draft[2] = y;
-      if (valid(level, placements())) break;
-    }
-  }
-  ui();
-}
-function point(e) {
-  const rect = scene.getBoundingClientRect();
-  return [
-    ((e.clientX - rect.left) * 400) / rect.width,
-    ((e.clientY - rect.top) * 480) / rect.height,
-  ];
-}
-function position(x, y) {
-  const [type, , , a] = draft;
-  x = Phaser.Math.Clamp(Math.round(x), 0, 400);
-  y = Phaser.Math.Clamp(
-    Math.round(y),
-    0,
-    ["Plank", "Beam"].includes(type) ? 454 : 412,
-  );
-  const mid = x < 200 ? 96 : 304;
-  if (
-    a % 180 === 0 &&
-    ["Plank", "Beam", "Jack"].includes(type) &&
-    Math.abs(x - mid) <= (type === "Beam" ? 32 : 16)
-  )
-    x = mid;
-  if (type === "Balloon") {
-    x = Phaser.Math.Clamp(x, mid - 79, mid + 79);
-    y = Math.max(24, y);
-  }
-
-  draft = [type, x, y, a];
-  if (type !== "Balloon" && type !== "Boulder" && a % 90 === 0) {
-    const half = sizes[type][a % 180 ? 0 : 1] / 2;
-    const surfaces = [
-      ...level.parts,
-      ...plan.filter((p) => p[0] !== type).map(prop),
-    ].filter(
-      (p) =>
-        !p.r &&
-        p.type !== "Balloon" &&
-        Math.abs(p.x - x) < (p.w + sizes[type][a % 180 ? 1 : 0]) / 2,
-    );
-    const options = surfaces
-      .flatMap((p) => [p.y + p.h / 2 + half, p.y - p.h / 2 - half])
-      .concat([454 - half])
-      .filter((v) => Math.abs(v - y) <= 12)
-      .sort((a, b) => Math.abs(a - y) - Math.abs(b - y));
-    for (const v of options) {
-      draft[2] = v;
-      if (valid(level, placements())) {
+    const opt = (title, cb) => {
+      const el = document.createElement("button");
+      el.textContent = title;
+      el.onclick = () => {
+        cb();
         ui();
-        return;
-      }
-    }
-    draft[2] = y;
+      };
+      $("#options").append(el);
+    };
+    if (k === "Pop") {
+      opt(
+        draft[2] === -1 ? "Sever" : "Shove",
+        () => (draft[2] = draft[2] === -1 ? 0 : -1),
+      );
+      if (draft[2] !== -1)
+        opt(
+          ["↑", "→", "↓", "←"][draft[2] / 2],
+          () => (draft[2] = (draft[2] + 2) % 8),
+        );
+      opt(
+        (draft[3] / 120).toFixed(2) + "s",
+        () => (draft[3] = draft[3] === 270 ? 30 : draft[3] + 60),
+      );
+    } else if (k === "Spring")
+      opt(
+        ["↖ Left", "↑ Up", "↗ Right"][draft[2] + 1],
+        () => (draft[2] = draft[2] === 1 ? -1 : draft[2] + 1),
+      );
+    else if (two(k)) opt("Reset", () => (draft = [k]));
   }
+}
+function start(k) {
+  draft = [
+    ...(plan.find((p) => p[0] === k) ||
+      (k === "Pop" ? [k, null, -1, 90] : k === "Spring" ? [k, null, 0] : [k])),
+  ];
   ui();
 }
-function begin(e, dx = 0, dy = 0) {
-  drag = { id: e.pointerId, dx, dy };
-  e.currentTarget.setPointerCapture(e.pointerId);
+function coords(e) {
+  const r = scene.getBoundingClientRect();
+  return [
+    ((e.clientX - r.left) * 400) / r.width,
+    ((e.clientY - r.top) * 480) / r.height,
+  ];
 }
-for (const key of Object.keys(sizes)) {
-  const button = document.createElement("button");
-  button.dataset.key = key;
-  button.innerHTML =
-    "<canvas></canvas>" + key + (key === "Jack" ? "<sup>2.0s</sup>" : "");
-  icon(button.firstChild, prop([key, 0, 0]));
-  tray.append(button);
-  button.onpointerdown = (e) => {
-    if (!button.disabled && e.isPrimary) {
-      start(key);
-      begin(e);
+function near(a, x, y, limit) {
+  let best = limit * limit,
+    result;
+  for (const item of a) {
+    const dot = marker(item),
+      r = (dot.x - x) ** 2 + (dot.y - y) ** 2;
+    if (r < best) {
+      best = r;
+      result = item;
     }
-  };
-  button.onclick = (e) => {
-    if (e.detail === 0 && !button.disabled) start(key);
-  };
-}
-function hit([type, x, y, a], px, py) {
-  if (type === "Balloon") {
-    const target = nearest(level.parts, { x, y });
-    if (
-      target &&
-      Math.abs(px - x) < 24 &&
-      Math.abs(py - Math.max(26, Math.min(y, target.y - 54))) < 26
-    )
-      return true;
   }
-  const [w, h] = sizes[type],
-    r = (a * Math.PI) / 180,
-    c = Math.cos(r),
-    s = Math.sin(r);
-  return (
-    Math.abs((px - x) * c + (py - y) * s) <= w / 2 + 9 &&
-    Math.abs((py - y) * c - (px - x) * s) <= Math.max(23, h / 2)
-  );
+  return result;
+}
+function aim(x, y) {
+  const k = mode(),
+    m = near(targets(), x, y, 60);
+  if (!m) return;
+  const nodes = choices(sceneData, k);
+  if (two(k) && draft[1] != null && draft[2] == null)
+    draft[2] = (k === "Rope" ? sceneData.hooks : nodes).indexOf(m);
+  else if (two(k)) draft = [k, nodes.indexOf(m)];
+  else draft[1] = nodes.indexOf(m);
+  ui();
+}
+function begin(e) {
+  drag = { id: e.pointerId, base: [...draft] };
+  e.currentTarget.setPointerCapture(e.pointerId);
 }
 scene.onpointerdown = (e) => {
   if (sim || !e.isPrimary) return;
-  const [x, y] = point(e);
-  if (draft && !$("#left").disabled) {
-    const [hx, hy] = handle(prop(draft));
-    if (Math.hypot(x - hx, y - hy) < 21) {
-      begin(e);
-      drag.turn =
-        draft[3] - (Math.atan2(y - draft[2], x - draft[1]) * 180) / Math.PI;
-      return;
-    }
-  }
+  const [x, y] = coords(e);
   if (!draft) {
-    const p = plan.find((p) => hit(p, x, y));
-    if (!p) return;
-    start(p[0]);
-  }
-  if (hit(draft, x, y) && plan.some((p) => p[0] === draft[0]))
-    begin(e, draft[1] - x, draft[2] - y);
-  else {
-    position(x, y);
-    begin(e);
-  }
-};
-window.onpointermove = (e) => {
-  if (!drag || e.pointerId !== drag.id || !draft) return;
-  const [x, y] = point(e);
-  if (drag.turn !== undefined) {
-    const angle =
-      drag.turn + (Math.atan2(y - draft[2], x - draft[1]) * 180) / Math.PI;
-    draft[3] = (Math.round(angle / 5) * 5 + 720) % 360;
-    ui();
+    const p = plan.find(([k, a, b]) => {
+      const nodes = choices(sceneData, k);
+      return near(
+        [
+          nodes[a],
+          two(k) && (k === "Rope" ? sceneData.hooks[b] : nodes[b]),
+        ].filter(Boolean),
+        x,
+        y,
+        29,
+      );
+    });
+    if (p) start(p[0]);
     return;
   }
-  if (y <= 480) position(x + drag.dx, y + drag.dy);
+  begin(e);
+  aim(x, y);
 };
-window.onpointercancel = window.onpointerup = (e) => {
-  if (e.pointerId === drag?.id) drag = null;
+window.onpointermove = (e) => {
+  if (!drag || !draft || e.pointerId !== drag.id) return;
+  const [x, y] = coords(e);
+  if (y < 0 || y > 455) return;
+  draft = [...drag.base];
+  aim(x, y);
 };
-function rotate(n) {
-  if (draft && !$("#left").disabled) {
-    draft[3] = (draft[3] + n + 360) % 360;
-    position(draft[1], draft[2]);
-  }
-}
-scene.onwheel = (e) => {
-  e.preventDefault();
-  rotate(e.deltaY > 0 ? 5 : -5);
+window.onpointerup = window.onpointercancel = (e) => {
+  if (drag?.id === e.pointerId) drag = null;
 };
-$("#left").onclick = () => rotate(-15);
-$("#right").onclick = () => rotate(15);
 $("#confirm").onclick = () => {
-  plan = placements();
+  plan = placed();
   draft = null;
   ui();
 };
 $("#remove").onclick = () => {
-  plan = plan.filter((p) => p[0] !== draft[0]);
+  plan = plan.filter((p) => p[0] !== mode());
   draft = null;
   ui();
 };
+function snip(party = false) {
+  if (!audio || audio.state !== "running" || skip) return;
+  const t = audio.currentTime,
+    o = audio.createOscillator(),
+    v = audio.createGain();
+  o.type = party ? "sine" : "triangle";
+  o.frequency.setValueAtTime(party ? 350 : 1550, t);
+  o.frequency.exponentialRampToValueAtTime(
+    party ? 970 : 120,
+    t + (party ? 0.14 : 0.055),
+  );
+  v.gain.setValueAtTime(0.084, t);
+  v.gain.exponentialRampToValueAtTime(0.0001, t + (party ? 0.19 : 0.07));
+  o.connect(v);
+  v.connect(audio.destination);
+  o.start();
+  o.stop(t + 0.21);
+}
 $("#reset").onclick = () => reset();
 $("#levels").onclick = () => {
   panel.hidden = true;
@@ -340,13 +321,12 @@ $("#levels").onclick = () => {
   panel.hidden = false;
 };
 $("#release").onclick = () => {
+  if (plan.length !== 2 || sim) return;
+  try {
+    audio ??= new AudioContext();
+    audio.resume().catch(() => {});
+  } catch {}
   sim = simulation(level, plan);
-  const b = sim.balloon;
-  if (b) {
-    b.dx = b.x - b.target.x;
-    b.dy = Math.max(26, Math.min(b.y, b.target.y - 54)) - b.target.y;
-  }
-  $("#hint").textContent = "";
   ui();
 };
 $("#speed").onclick = () => {
@@ -360,7 +340,7 @@ $("#results").onclick = () => result();
 $("#help").onclick = () => {
   panel.hidden = false;
   article.innerHTML =
-    '<h2>Keep both groups safe</h2><p>Use up to two different props. The center truss separates the sides. Stay above the hay and clear of debris.</p><p>Drag a prop or tap it and then tap the scene. Rotate with the handle, arrows or wheel. Choose Place. Tap again to edit.</p><p>Touch brace ends to a deck, stone ledge or ground. Do not overlap. Two green bolts make a stronger span. Red ends are loose. Bolts move with their supports.</p><p>Cracked boards crumble. Blue ice slides. A balloon lifts the outlined target. The Jack extends into its ghost at 2s. The sweep releases both red latches. Watch the timers!</p><button class="primary">Got it</button>';
+    '<small>RESCUE ENGINEER</small><h2>Read the load path</h2><p>You’re the rescue engineer. The firing sequence is frozen until you press the plunger. Red charges cut on their timers. Hot wood carries more weight. Unwired joints can snap when a falling deck hits.</p><p>Guided floors telescope. Cushion their impact. Hinged decks turn around gold pins. Shift their balance or catch an end.</p><p>Tap a tool, then a teal mount. Set two tools before firing. Tap twice to stack bags or balloons. For a rope, choose a beam and a high hook. Tap a placed tool to edit it.</p><p>The teal Pop cuts a joint or shoves in a cone. Tap its mode, arrow and time to change them. Protect every shell from hard stops and hay.</p><button class="primary">Back to rescue</button>';
   $("article button").onclick = () => (panel.hidden = true);
 };
 function result() {
@@ -387,10 +367,10 @@ function result() {
     "</button>";
   sim.pips.forEach((p, i) => {
     const div = document.createElement("div"),
-      status = p.saved ? "Saved" : "Dizzy";
+      status = p.saved ? "Saved" : "Cracked";
     div.innerHTML = "<canvas></canvas>" + status;
     $("#flock").append(div);
-    icon(div.firstChild, null, i, status.toLowerCase());
+    icon(div.firstChild, null, i, p.saved ? "saved" : "dizzy");
   });
   $("#shareline").textContent = line;
   $("#copy").onclick = async () => {
@@ -423,23 +403,39 @@ class Holdfast extends Phaser.Scene {
   update(time, delta) {
     if (!panel.hidden) return;
     if (sim && !done) {
-      const dt = Math.min(1, delta / 1000),
-        slow = Math.min(dt, Math.max(0, 1 - elapsed));
+      const dt = Math.min(1, delta / 1000);
+      const slow = Math.min(dt, Math.max(0, 1 - elapsed));
       elapsed += dt;
-      acc += skip ? 1441 : (slow * 0.35 + (dt - slow) * speed) * rate;
+      acc += skip
+        ? 1000
+        : (slow * 0.35 + (dt - slow) * (beat > 0 ? 0.24 : speed)) * rate;
+      beat = Math.max(0, beat - dt);
       while (acc >= 1 && !done) {
         done = sim.step();
         acc--;
+        if (sim.pins.some((p) => p.at === sim.tick - 1 && p.broken === p.at))
+          snip();
+        if (!skip && sim.gear.some((g) => g.flash === sim.tick - 1)) {
+          snip(true);
+          beat = 0.36;
+          acc = 0;
+          break;
+        }
       }
-      $("#time").textContent = done
-        ? "Settled · " + (sim.tick / rate).toFixed(1) + " s"
-        : (elapsed < 1 ? "0.35×  ·  " : "") +
-          (sim.tick / rate).toFixed(1) +
-          " s";
+      $("#time").textContent =
+        (done
+          ? "End · "
+          : beat
+            ? "Pop! "
+            : elapsed < 1
+              ? "0.35× · "
+              : speed + "× · ") +
+        (sim.tick / rate).toFixed(2) +
+        "s";
       if (done) {
         ui();
         const last = sim;
-        this.time.delayedCall(skip ? 1 : 620, () => {
+        this.time.delayedCall(skip ? 1 : 650, () => {
           if (
             sim === last &&
             panel.hidden &&
@@ -449,22 +445,23 @@ class Holdfast extends Phaser.Scene {
         });
       }
     }
-    const props = placements().map((p) => preview(level.parts, p)),
-      b = props.find((p) => p.type === "Balloon");
-    if (b) {
-      b.target = nearest(level.parts, b);
-      if (b.target) b.y = Math.max(26, Math.min(b.y, b.target.y - 54));
+    if (!sim) {
+      sceneData.gear = rig(sceneData, placed());
+      if (
+        draft &&
+        ["Balloons", "Bags"].includes(mode()) &&
+        draft[1] != null &&
+        draft[2] == null
+      )
+        sceneData.gear.push(...rig(sceneData, [draft]));
     }
     paint(
       this.ctx,
       this.bg,
-      sim?.items || [...level.parts, ...props.filter((p) => p !== b)],
-      sim?.balloon || b,
+      sim || sceneData,
       time / 1000,
-      sim,
-      draft && props.at(-1),
-      valid(level, placements()),
-      level,
+      targets(),
+      selected(),
     );
   }
 }

@@ -1,413 +1,452 @@
 import R from "@dimforge/rapier2d-deterministic-compat";
-import { sizes } from "./levels.js";
-export const ready = R.init();
-export const rate = 120,
-  hay = 412,
-  scale = 40;
-// Precomputed 5 degree samples keep transcendental functions out of physics.
-const sine = [
-  0, 0.08715574, 0.17364818, 0.25881905, 0.34202014, 0.42261826, 0.5,
-  0.57357644, 0.64278761, 0.70710678, 0.76604444, 0.81915204, 0.8660254,
-  0.90630779, 0.93969262, 0.96592583, 0.98480775, 0.9961947, 1,
+import { tools } from "./levels.js";
+export const ready = R.init(),
+  rate = 120,
+  hay = 412;
+export const directions = [
+  [0, -1],
+  [0.70710678, -0.70710678],
+  [1, 0],
+  [0.70710678, 0.70710678],
+  [0, 1],
+  [-0.70710678, 0.70710678],
+  [-1, 0],
+  [-0.70710678, -0.70710678],
 ];
-function sin(a) {
-  const i = (((a / 5) % 72) + 72) % 72;
-  return (i >= 36 ? -1 : 1) * sine[Math.min(i % 36, 36 - (i % 36))];
-}
-export function prop([type, x, y, a = 0]) {
-  const [w, h] = sizes[type];
-  return {
-    type,
-    x,
-    y,
-    a,
-    w,
-    h,
-    r: type === "Boulder" ? 22 : 0,
-    brace: ["Plank", "Beam"].includes(type),
-    jack: type === "Jack",
-  };
-}
-export function nearest(parts, { x, y }) {
-  let best = Infinity,
-    target;
-  for (const p of parts)
-    if (!p.fixed && !p.sweep && !p.rock && side(p.x) === side(x)) {
-      const d = p.r
-        ? Math.max(0, Math.sqrt((p.x - x) ** 2 + (p.y - y) ** 2) - p.r) ** 2
-        : Math.max(0, Math.abs(p.x - x) - p.w / 2) ** 2 +
-          Math.max(0, Math.abs(p.y - y) - p.h / 2) ** 2;
-      if (d < best) {
-        best = d;
-        target = p;
-      }
+const V = (x, y) => ({ x: x / 40, y: y / 40 });
+export function build(level) {
+  const decks = [],
+    pips = [],
+    pins = [],
+    mounts = [],
+    hooks = [],
+    points = [];
+  function add(d, n) {
+    d.i = decks.length;
+    d.ox = d.x;
+    d.oy = d.y;
+    d.a = 0;
+    d.n = n;
+    d.mass = d.mass || 1.55;
+    d.load = d.mass + n * 0.21 + (d.weight || 0);
+    decks.push(d);
+    for (let i = 0; i < n; i++)
+      pips.push({
+        x: d.x + (i - (n - 1) / 2) * (d.w > 200 ? 61 : 38),
+        y: d.y - 23,
+        deck: d.i,
+        pip: true,
+        r: 16,
+      });
+    for (const dir of [-1, 1]) {
+      const m = { d: d.i, dir, x: d.x + dir * (d.w / 2 - 12), y: d.y };
+      mounts.push(m);
     }
-  return target;
-}
-export function valid(level, plan) {
-  const props = plan.map(prop);
-  if (plan.length > 2 || new Set(plan.map((p) => p[0])).size !== plan.length)
-    return false;
-  return props.every((p, i) => {
-    const c = sin(90 + p.a),
-      s = sin(p.a);
-    if (p.x < 0 || p.x > 400 || p.y < 0 || p.y > (p.brace ? 454 : hay))
-      return false;
-    if (p.type === "Balloon")
-      return (
-        !!nearest(level.parts, p) &&
-        p.x >= 17 &&
-        p.x <= 383 &&
-        Math.abs(p.x - 200) >= 25 &&
-        p.y >= 23
-      );
-    if (p.a % 5 !== 0) return false;
-    const ext = (v, x, y) =>
-      v.r ||
-      (Math.abs(x * sin(90 + v.a) + y * sin(v.a)) * v.w) / 2 +
-        (Math.abs(y * sin(90 + v.a) - x * sin(v.a)) * v.h) / 2;
-    const bound = ext(p, 1, 0),
-      height = ext(p, 0, 1);
-    const dx = p.jack ? 78 * s : 0;
-    if (
-      Math.min(p.x, p.x + dx) - bound < side(p.x) * 208 - 0.001 ||
-      Math.max(p.x, p.x + dx) + bound > side(p.x) * 208 + 192 + 0.001 ||
-      p.y < height ||
-      p.y + height > 454.001
-    )
-      return false;
-    return [...level.parts, ...props.slice(0, i)].every((q) => {
-      if (q.type === "Balloon") return true;
-      const dx = q.x - p.x,
-        dy = q.y - p.y;
-      if (p.r && q.r) return dx * dx + dy * dy >= (p.r + q.r) ** 2;
-      if (p.r || q.r) {
-        const v = p.r ? q : p,
-          b = v.a || 0,
-          u = sin(90 + b),
-          t = sin(b);
-        return (
-          Math.max(0, Math.abs(dx * u + dy * t) - v.w / 2) ** 2 +
-            Math.max(0, Math.abs(dy * u - dx * t) - v.h / 2) ** 2 >=
-          (p.r || q.r) ** 2
-        );
-      }
-      const b = q.a || 0,
-        k = sin(90 + b),
-        l = sin(b);
-      return [
-        [c, s],
-        [-s, c],
-        [k, l],
-        [-l, k],
-      ].some(
-        ([x, y]) =>
-          Math.abs(dx * x + dy * y) + 0.001 >=
-          ext(p, x, y) + ext({ ...q, a: b }, x, y),
-      );
+  }
+  function pin(d, x, time, what) {
+    pins.push({
+      d: d.i,
+      x,
+      y: d.y + 15,
+      at: time == null ? null : Math.round(time * rate),
+      what,
     });
-  });
-}
-
-const side = (x) => +(x >= 200);
-export function sockets(parts, p) {
-  if (!p.brace) return [];
-  const c = sin(90 + p.a),
-    s = sin(p.a);
-  return [-1, 1].map((dir) => {
-    const x = p.x + ((dir * p.w) / 2) * c,
-      y = p.y + ((dir * p.w) / 2) * s;
-    let target = null,
-      dist = 4.001;
-    for (const t of [
-      ...parts,
-      { ground: true, fixed: true, x: p.x, y: 474, w: 500, h: 40 },
-    ]) {
-      if (t.r || t.sweep || (!t.ground && side(t.x) !== side(p.x))) continue;
-      for (const offset of [-p.h / 2, 0, p.h / 2]) {
-        const d = Math.max(
-          0,
-          Math.abs(x - s * offset - t.x) - t.w / 2,
-          Math.abs(y + c * offset - t.y) - t.h / 2,
-        );
-        if (
-          d < dist ||
-          (d <= 4 &&
-            t.fixed &&
-            !t.fragile &&
-            (!target?.fixed || target.fragile))
-        ) {
-          dist = d;
-          target = t;
+  }
+  for (const t of level.towers) {
+    const x = t.x;
+    if (t.ys) {
+      let upper;
+      for (const [j, y] of t.ys.entries()) {
+        const d = {
+          x,
+          y,
+          w: t.wide ? 264 : 146,
+          guide: true,
+          mass: t.masses?.[j] || 1.55,
+        };
+        add(d, t.counts[j]);
+        if (upper) {
+          upper.next = d.i;
+          d.prev = upper.i;
+          points.push({ d: upper.i, x, y: y - 27, landing: true });
         }
+        pin(d, x, t.times[j], "post");
+        upper = d;
       }
+    } else {
+      const d = {
+        x,
+        y: t.y,
+        w: 138,
+        rise: t.rise || 0,
+        paired: t.other != null,
+        bias: t.bias,
+        weight: t.weight,
+        pivot: x - t.bias,
+        dir: Math.sign(t.bias),
+        mass: t.mass || 1.65,
+      };
+      if (t.weight) {
+        d.bias = -10 * d.dir;
+        d.pivot = x - d.bias;
+      }
+      add(d, t.count);
+      pin(d, x + d.dir * 55, t.time, "post");
+      if (t.weight) pin(d, x + d.dir * 77, null, "weight");
+      if (t.other != null) pin(d, x - d.dir * 55, t.other, "back");
     }
-    return { dir, x, y, target };
-  });
+    if (!hooks.some((h) => h.x === x - 76))
+      hooks.push({ x: x - 76, y: 81 }, { x: x + 76, y: 81 });
+  }
+  return { decks, pips, pins, mounts, hooks, points };
 }
-export function preview(parts, tuple) {
-  const p = prop(tuple);
-  p.ends = sockets(parts, p);
-  p.bolts = p.ends.filter((e) => e.target).length;
-  return p;
+// A move is [tool, first mount, second mount or option, timer in ticks].
+// All coordinate rounding is upstream of this integer-only interface.
+export function choices(scene, k) {
+  const { mounts, pins, points } = scene;
+  if (k === "Pop") return pins;
+  if (["Airbag", "Spring"].includes(k)) return points;
+  if (k === "Damper")
+    return [
+      ...points,
+      ...pins.filter((p) => p.what === "post" && !scene.decks[p.d].guide),
+    ];
+  return mounts;
 }
-export function simulation(level, plan = []) {
-  if (!valid(level, plan))
-    throw Error("Invalid placement " + JSON.stringify(plan));
-  const bays = [0, 1].map((i) =>
-    makeBay(
-      level,
-      plan.filter((t) => side(t[1]) === i),
-      i,
-    ),
-  );
-  const items = bays.flatMap((b) => b.items),
-    pips = items.filter((p) => p.pip);
-  let tick = 0;
-  return {
-    items,
-    pips,
-    balloon: bays.find((b) => b.balloon)?.balloon,
-    level,
-    get tick() {
-      return tick;
-    },
-    get line() {
-      return (
-        hay -
-        (level.rise || 0) *
-          Math.min(1, Math.max(0, (tick - (level.delay || 0)) / 144))
-      );
-    },
-    step() {
-      tick++;
-      for (const b of bays) if (!b.done) b.done = b.step(this.line);
-      return bays.every((b) => b.done);
-    },
-    world: {
-      free() {
-        for (const b of bays) b.world.free();
-      },
-    },
-  };
+export function* moves(l, k) {
+  const scene = build(l),
+    nodes = choices(scene, k);
+  for (let a = 0; a < nodes.length; a++) {
+    if (k === "Pop") {
+      for (const t of [30, 90, 150, 210, 270])
+        for (const b of [-1, 0, 2, 4, 6]) yield [k, a, b, t];
+    } else if (k === "Spring") {
+      for (const b of [-1, 0, 1]) yield [k, a, b];
+    } else if (k === "Rope") {
+      for (const [b, h] of scene.hooks.entries())
+        if (Math.abs(nodes[a].x - h.x) < 180) yield [k, a, b];
+    } else if (k === "Balloons" || k === "Bags") {
+      for (let b = a; b < nodes.length; b++) yield [k, a, b];
+    } else yield [k, a];
+  }
 }
-function makeBay(level, plan, id) {
-  const world = new R.World({ x: 0, y: 16 });
-  world.timestep = 1 / rate;
-  world.numSolverIterations = 8;
-  let seed = level.seed,
-    tick = 0,
-    quiet = 0;
-  const noise = () =>
-    (((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % 11) - 5) / 100;
-  const pieces = level.parts
-    .filter((p) => side(p.x) === id)
-    .map((p) => ({ ...p }));
-  const props = plan
-    .map((t) => preview(pieces, t))
+export function point(d, dx, dy = 0) {
+  // Rendering only. Simulation uses Rapier's own transforms.
+  const c = Math.cos(d.a),
+    s = Math.sin(d.a);
+  return { x: d.x + dx * c - dy * s, y: d.y + dy * c + dx * s };
+}
+export function rig(scene, plan) {
+  return [...plan]
     .sort(
       (a, b) =>
-        Object.keys(sizes).indexOf(a.type) - Object.keys(sizes).indexOf(b.type),
+        Object.keys(tools).indexOf(a[0]) - Object.keys(tools).indexOf(b[0]),
+    )
+    .map(([k, a, b, t]) => {
+      if ((k === "Bags" || k === "Balloons") && b != null && b < a)
+        [a, b] = [b, a];
+      const nodes = choices(scene, k),
+        m = nodes[a];
+      return {
+        k,
+        a,
+        b,
+        t,
+        m,
+        d: scene.decks[m.d],
+        second: k === "Rope" ? scene.hooks[b] : nodes[b],
+      };
+    });
+}
+export function simulation(l, plan = []) {
+  const scene = build(l),
+    { decks, pips, pins } = scene,
+    gear = rig(scene, plan);
+  const world = new R.World({ x: 0, y: 16 });
+  world.timestep = 1 / rate;
+  world.numSolverIterations = 6;
+  let tick = 0,
+    seed = l.seed,
+    quiet = 0;
+  const rand = () =>
+    (((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) % 11) - 5) *
+    0.0002;
+  const fixed = world.createRigidBody(R.RigidBodyDesc.fixed());
+  function rect(body, x, y, w, h, m = 0, fr = 0.77) {
+    return world.createCollider(
+      R.ColliderDesc.cuboid(w / 80, h / 80)
+        .setTranslation(x / 40, y / 40)
+        .setMass(m)
+        .setFriction(fr),
+      body,
     );
-  const balloon = props.find((p) => p.type === "Balloon");
-  if (balloon) balloon.target = nearest(pieces, balloon);
-  const items = [...pieces, ...props.filter((p) => p !== balloon)];
-  const pips = items.filter((p) => p.pip);
-  for (const p of props)
-    if (p.brace) {
-      p.fixed = p.ends.some((e) => e.target?.fixed);
-      p.limit = p.bolts === 2 ? 125 : 19;
+  }
+  rect(fixed, 200, 464, 500, 24);
+  rect(fixed, -10, 210, 20, 520);
+  rect(fixed, 410, 210, 20, 520);
+  rect(fixed, 200, -10, 400, 20);
+  for (const d of decks) {
+    const b = world.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(d.x / 40, d.y / 40)
+        .setAngularDamping(0.48)
+        .setCcdEnabled(true),
+    );
+    d.body = b;
+    d.c = rect(b, 0, 0, d.w, 14, d.mass);
+    if (d.guide) {
+      b.setEnabledTranslations(false, true, true);
+      b.lockRotations(true, true);
+      if (d.next != null)
+        for (const dir of [-1, 1]) rect(b, dir * (d.w / 2 - 6), 29, 10, 44);
+    } else {
+      const hinge = world.createImpulseJoint(
+        R.JointData.revolute(V(d.pivot, d.y + d.rise), V(-d.bias, d.rise)),
+        fixed,
+        b,
+        true,
+      );
+      if (d.rise) hinge.setLimits(-1.52, 1.52);
+      if (d.rise) rect(b, -d.bias, d.rise / 2, 11, d.rise);
+      // The short side has a low catch. A slight lip retains Pips on the safe tilt.
+      rect(fixed, d.x - d.dir * 54, d.y + 18, 18, 12);
+      rect(b, -d.dir * 65, -13, 8, 13);
+      if (d.weight) d.ballast = rect(b, d.dir * 79, 0, 18, 32, d.weight);
     }
-  const boundaries = [
-    [200, 474, 850, 40],
-    [id * 208 - 20, 220, 40, 540],
-    [id * 208 + 212, 220, 40, 540],
-    [200, -20, 400, 40],
-  ].map(([x, y, w, h]) => ({ x, y, w, h, fixed: true }));
-  for (const p of [...items, ...boundaries]) {
-    const desc =
-      p.fixed || p.rock
-        ? R.RigidBodyDesc.fixed()
-        : p.jack || p.sweep
-          ? R.RigidBodyDesc.kinematicPositionBased()
-          : R.RigidBodyDesc.dynamic();
-    p.ox = p.x;
-    p.oy = p.y;
-    p.angle = ((p.a || 0) * Math.PI) / 180;
-    desc.setTranslation(p.x / scale, p.y / scale).setRotation(p.angle);
-    if (!p.rock && !p.fixed && !p.jack && !p.sweep) {
-      desc
-        .setLinvel(((p.vx || 0) + noise()) / scale, 0)
-        .setAngularDamping(p.pip ? 6 : 0.65)
-        .setLinearDamping(0.18)
-        .setCcdEnabled(true);
-      if (p.wheel) desc.setAngvel(3.5);
-    }
-    p.body = world.createRigidBody(desc);
-    const shape = p.r
-      ? R.ColliderDesc.ball(p.r / scale)
-      : R.ColliderDesc.cuboid(p.w / 80, p.h / 80);
-    p.collider = world.createCollider(
-      shape
-        .setFriction(p.ice ? 0.005 : 0.78)
-        .setFrictionCombineRule(
-          p.ice
-            ? R.CoefficientCombineRule.Min
-            : R.CoefficientCombineRule.Average,
-        )
-        .setRestitution(p.pip ? 0.32 : 0.02)
-        .setDensity(p.pip ? 0.42 : p.rock || p.type === "Boulder" ? 6 : 1),
+  }
+  for (const p of pins) {
+    const d = decks[p.d];
+    if (p.what !== "weight")
+      p.c = rect(fixed, p.x, d.y + 13, d.guide ? 36 : 18, 12);
+  }
+  for (const p of pips) {
+    p.body = world.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(p.x / 40, p.y / 40)
+        .setLinvel(rand(), 0)
+        .setAngularDamping(4)
+        .setCcdEnabled(true),
+    );
+    p.c = world.createCollider(
+      R.ColliderDesc.ball(0.4)
+        .setMass(0.21)
+        .setFriction(0.85)
+        .setRestitution(0.18),
       p.body,
     );
-    if (p === balloon?.target) p.body.setGravityScale(-0.7, true);
   }
-
-  // Pin moving anchors to their actual bodies. An ungrounded pair can still fall.
-  for (const p of props)
-    if (p.brace) {
-      const targets = new Set();
-      for (const e of p.ends) {
-        const q = e.target;
-        if (!q || q.fixed || targets.has(q)) continue;
-        targets.add(q);
-        world.createImpulseJoint(
-          R.JointData.fixed(
-            { x: (e.dir * p.w) / 80, y: 0 },
-            0,
-            { x: (e.x - q.x) / 40, y: (e.y - q.y) / 40 },
-            p.angle,
-          ),
-          p.body,
-          q.body,
-          true,
-        );
+  const extras = [];
+  for (const g of gear) {
+    const { k, m, second, d } = g;
+    if (k === "Bags")
+      for (const n of [m, second]) {
+        const q = decks[n.d];
+        const bag = rect(q.body, n.x - q.ox, 0, 17, 18, 1.55, 2.2);
+        bag.setFrictionCombineRule(R.CoefficientCombineRule.Max);
       }
-      p.fastened = [...targets];
+    if (k === "Rope") {
+      const dx = m.x - second.x,
+        dy = m.y - second.y;
+      g.length = Math.sqrt(dx * dx + dy * dy) + 1;
+      g.joint = world.createImpulseJoint(
+        R.JointData.rope(
+          g.length / 40,
+          V(second.x, second.y),
+          V(m.x - d.ox, 0),
+        ),
+        fixed,
+        d.body,
+        true,
+      );
     }
-  const timed = Math.max(
-    level.rise ? level.delay + 144 : 0,
-    ...items.map((p) => (p.sweep ? p.delay + 72 : p.jack ? 300 : p.drop || 0)),
+  }
+  const last = Math.max(
+    0,
+    ...pins.map((p) => p.at || 0),
+    ...gear.map((g) => g.t || 0),
   );
-  function contacts(p, fn) {
-    world.contactPairsWith(p.collider, (c) =>
-      world.contactPair(p.collider, c, (m, flip) => {
-        if (!m.numSolverContacts()) return;
-        let impulse = 0;
-        for (let i = 0; i < m.numContacts(); i++)
-          impulse += Math.abs(m.contactImpulse(i));
-        fn(m.normal().y * (flip ? -1 : 1), impulse, c, m);
-      }),
-    );
-  }
-  function fracture(p) {
+  function cut(p) {
+    if (p.broken != null) return;
     p.broken = tick;
-    p.body.setEnabled(false);
-    for (const b of props)
-      if (b.brace && !b.broken) {
-        for (const e of b.ends) if (e.target === p) e.target = null;
-        if (b.fixed && !b.ends.some((e) => e.target?.fixed)) {
-          b.fixed = false;
-          b.body.setBodyType(R.RigidBodyType.Dynamic, true);
-        }
-        b.bolts = b.ends.filter((e) => e.target).length;
-        b.limit = b.bolts === 2 ? 125 : 19;
-      }
+    const host = decks[p.d];
+    if (host.paired && !host.lean) {
+      host.lean = Math.sign(p.x - host.pivot);
+      host.body.setAngvel(host.lean * 0.55, true);
+    }
+    const d = decks[p.d];
+    if (p.what === "weight") {
+      const pos = d.ballast.translation();
+      world.removeCollider(d.ballast, true);
+      const b = world.createRigidBody(
+        R.RigidBodyDesc.dynamic().setTranslation(pos.x, pos.y).setRotation(d.a),
+      );
+      rect(b, 0, 0, 18, 32, d.weight);
+      extras.push({ body: b });
+    } else world.removeCollider(p.c, true);
+    d.body.wakeUp();
   }
-  function step(line) {
-    for (const p of items) {
-      if (p === balloon?.target && p.y < 155) {
-        const v = p.body.linvel().y;
-        p.body.setGravityScale(
-          Math.min(2, Math.max(-1, (140 - p.y) * 0.035 - v * 0.65 - 0.58)),
+  function bImpulse(p) {
+    return p.body.mass() * 13;
+  }
+  function shove(g) {
+    const [u, v] = directions[g.b];
+    for (const p of [...decks, ...pips]) {
+      const dx = p.x - g.m.x,
+        dy = p.y - g.m.y,
+        r = dx * dx + dy * dy;
+      if (r < 400 || r > 145 * 145 || dx * u + dy * v < 0.65 * Math.sqrt(r))
+        continue;
+      const strength =
+        (1 - Math.sqrt(r) / 180) *
+        (g.d.guide ? bImpulse(p) : p.pip ? 0.55 : 18);
+      if (p.pip && g.d.guide)
+        p.body.applyImpulse({ x: u * strength, y: v * strength }, true);
+      else
+        p.body.applyImpulseAtPoint(
+          { x: u * strength, y: v * strength },
+          V(p.x - dx * 0.7, p.y - dy * 0.7),
           true,
         );
-      }
-      if (p.latch && tick === 360) fracture(p);
-      if (p.rock && tick === p.drop) {
-        p.body.setBodyType(R.RigidBodyType.Dynamic, true);
-        p.body.setLinvel({ x: 2.8, y: 0 }, true);
-        p.body.setAngvel(5, true);
-      }
-      if (p.jack) {
-        const u = Math.max(0, Math.min(1, (tick - 239) / 60)),
-          d = 78 * u * u * (3 - 2 * u);
-        p.body.setNextKinematicTranslation({
-          x: (p.ox + d * sin(p.a)) / 40,
-          y: (p.oy - d * sin(90 + p.a)) / 40,
-        });
-      }
-      if (p.sweep)
-        p.body.setNextKinematicTranslation({
-          x:
-            (p.ox + Math.max(0, Math.min(158, (tick - p.delay + 1) * 2.5))) /
-            40,
-          y: p.oy / 40,
-        });
+      if (p.pip && g.d.guide) p.vy = p.body.linvel().y;
     }
+  }
+  function step() {
+    for (const p of pins) if (p.at === tick) cut(p);
+    for (const d of decks) {
+      d.body.resetForces(true);
+      d.body.resetTorques(true);
+      d.before = d.body.linvel().y;
+    }
+    for (const g of gear) {
+      const { k, m, second, d } = g,
+        b = d.body;
+      if (k === "Pop" && g.t === tick) {
+        g.flash = tick;
+        if (g.b === -1) cut(m);
+        else shove(g);
+      }
+      if (k === "Balloons")
+        for (const n of [m, second]) {
+          const q = decks[n.d],
+            pos = q.c.translation();
+          q.body.addForceAtPoint(
+            { x: 0, y: -16 },
+            { x: pos.x + (n.x - q.ox) / 40, y: pos.y },
+            true,
+          );
+        }
+      if (
+        k === "Rope" &&
+        !g.snap &&
+        pins.some((p) => p.d === d.i && p.what === "post" && p.broken != null)
+      ) {
+        const torque = Math.abs(
+          (b.worldCom().x - d.pivot / 40) * b.mass() * 16,
+        );
+        if (
+          (d.guide ? b.mass() * 16 : torque) > 67 ||
+          Math.abs(b.angvel()) > 5.2
+        ) {
+          world.removeImpulseJoint(g.joint, true);
+          g.snap = tick + 1;
+        }
+      }
+      if (k === "Damper" && !d.guide && m.broken != null) {
+        const travel = (m.x - d.pivot) * d.a;
+        if (travel > 19 || b.mass() > 8) g.spent = true;
+        if (!g.spent) b.addTorque(-(d.a * 620 + b.angvel() * 48), true);
+      }
+      if (!m.landing) continue;
+      const lower = decks[d.next],
+        gap = lower.y - d.y - 58,
+        rel = d.before - lower.before;
+      if (k === "Damper" && rel > 0) {
+        g.stroke = Math.max(0, lower.oy - d.oy - 58 - gap);
+        if (g.stroke > 112 || b.mass() > 3.6) g.spent = true;
+        if (!g.spent) b.addForce({ x: 0, y: -Math.min(66, rel * 23) }, true);
+      }
+      if (k === "Airbag" && gap <= 34 && rel > 1 && !g.hit) g.hit = tick;
+      if (k === "Airbag" && g.hit && tick - g.hit < 63 && rel > 0 && gap > 0) {
+        b.addForce({ x: 0, y: -Math.min(212, rel * 47) }, true);
+      }
+      if (k === "Spring" && gap < 7 && rel > 1 && !g.hit) {
+        g.hit = tick;
+        b.setLinvel({ x: 0, y: lower.before - 0.26 * rel }, true);
+        for (const p of pips)
+          if (p.deck === d.i && Math.abs(p.y - d.y) < 40) {
+            p.body.setLinvel({ x: g.b * 5.7, y: -0.34 * rel }, true);
+            p.vy = -0.34 * rel;
+          }
+      }
+    }
+    for (const d of decks) d.before = d.body.linvel().y;
     world.step();
     tick++;
     let still = true;
-    for (const p of items) {
-      if (p.broken) continue;
+    for (const p of [...decks, ...pips, ...extras]) {
       const b = p.body,
         v = b.linvel(),
         pos = b.translation();
       p.x = pos.x * 40;
       p.y = pos.y * 40;
-      p.angle = b.rotation();
+      p.a = b.rotation();
       p.speed = v.x * v.x + v.y * v.y;
-      if (p.speed > 0.004 || Math.abs(b.angvel()) > 0.09) still = false;
+      if (p.speed > 0.0025 || Math.abs(b.angvel()) > 0.06) still = false;
       if (p.pip) {
-        let above = false,
-          below = false,
-          impact = 0;
-        contacts(p, (n, imp, c) => {
-          if (n > 0.55) below = true;
-          if (
-            n < -0.55 &&
-            items.some((q) => q.collider === c && !q.pip && !q.fixed)
-          )
-            above = true;
-          impact += imp;
-        });
-        if (impact > 0.65 && tick - (p.hit || -40) > 14) {
-          p.hit = tick;
+        const dv = (p.vy || 0) - v.y;
+        p.vy = v.y;
+        if (dv > 2.5 && tick - (p.hit || -30) > 14) {
           p.cracks = Math.min(3, (p.cracks || 0) + 1);
+          p.hit = tick;
         }
-        p.pin = above && below ? (p.pin || 0) + 1 : 0;
-      }
-      if (!p.r && !p.type && !p.fixed && !p.sweep) {
-        let peak = 0;
-        contacts(p, (n, imp, c, m) => {
-          if (imp > peak) {
-            peak = imp;
-            p.strainX = m.solverContactPoint(0).x * 40 - p.x;
-          }
-        });
-        p.strain = Math.max((peak * rate) / 100, (p.strain || 0) * 0.93);
-      }
-      if (p.fragile || (p.brace && p.bolts)) {
-        let load = 0;
-        contacts(p, (n, imp) => {
-          if (n < -0.15 || p.brace) load += imp * rate;
-        });
-        if (p.fastened && p.fixed)
-          for (const q of p.fastened) load += q.body.mass() * 16;
-        p.load = (p.load || 0) * 0.94 + load * 0.06;
-        p.stress = p.load / (p.fragile ? 2.4 : p.limit);
-        p.fatigue = p.stress > 1 ? (p.fatigue || 0) + 1 : 0;
-        if (p.fatigue >= (p.fragile ? 18 : 10)) {
-          fracture(p);
-          still = false;
-        }
+        if (dv > 6.3 || p.y >= hay) p.cracked = true;
       }
     }
-    quiet = still && tick >= timed ? quiet + 1 : 0;
-    if (quiet >= 90 || tick >= 1440) {
-      for (const p of pips) p.saved = p.y < line && p.pin < 36;
+    for (const d of decks)
+      if (d.next != null) {
+        const lower = decks[d.next],
+          speed = d.before - lower.before;
+        if (
+          lower.y - d.y < 59 &&
+          speed > 4.1 &&
+          !gear.some((g) => g.d === d && g.k === "Spring" && g.hit === tick - 1)
+        ) {
+          if (speed > 6.3)
+            for (const p of pips)
+              if (Math.abs(p.y - d.y + 23) < 6 && p.deck === d.i)
+                p.cracked = true;
+          const post = pins.find((p) => p.d === lower.i);
+          if (post.broken == null) {
+            post.cascade = true;
+            cut(post);
+          }
+        }
+      }
+    quiet = still && tick > last ? quiet + 1 : 0;
+    if (quiet >= 66 || tick >= 960) {
+      for (const p of pips) p.saved = !p.cracked && p.y < hay;
       return true;
     }
     return false;
   }
-  return { items, pips, balloon, world, step };
+  return {
+    ...scene,
+    gear,
+    extras,
+    world,
+    step,
+    get tick() {
+      return tick;
+    },
+  };
+}
+// Offset tap targets so the armed charges and Pips stay visible while editing.
+export function marker(m) {
+  if (m.landing) return { x: m.x + 60, y: m.y };
+  if (m.what === "weight") return { x: m.x, y: m.y - 20 };
+  if (m.at != null) {
+    const side = m.x < 54 ? 1 : m.x > 346 ? -1 : m.x < 200 ? -1 : 1;
+    return { x: m.x - side * 13, y: m.y + 24 };
+  }
+  return m;
 }

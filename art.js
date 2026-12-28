@@ -261,445 +261,521 @@ function chick(i, t, mood, damage = 0) {
   }
   g.restore();
 }
-function piece(p) {
-  const { w, h, type, r } = p;
-  if (type === "Balloon") {
-    path([-4, 23, 0, 16, 4, 23], "#e94d47", ink, 1.4);
-    oval(0, -2, 16, 20, "#fa7363", ink, 2);
-    oval(-6, -10, 3, 6, "#ffdfbf", null, 0, 0.5);
-  } else if (r) {
-    oval(0, 0, r, r, p.wheel ? "#c88956" : "#88849c", ink, 2.5);
-    if (p.wheel) {
-      for (let i = 0; i < 6; i++) {
-        g.rotate(Math.PI / 3);
-        path([0, 0, r - 3, 0], null, wood, 4);
-      }
-      oval(0, 0, 7, 7, "#f6cc80", ink);
-    } else {
-      oval(-4, -5, 15, 14, "#aca8bd");
-      oval(-9, -10, 6, 3, "#dbd3de", null, 0, -0.6);
-      oval(9, 9, 4, 3, "#615e77");
-      oval(13, 2, 2, 2, "#615e77");
-    }
-  } else if (p.sweep) {
-    box(-w / 2, -h / 2, w, h, 6, "#b74046", ink);
-    for (let x = 0; x < 1; x++)
-      path([x - 4, -9, x + 3, 0, x - 4, 9], null, cream, 4);
-  } else if (p.fixed && !type && !p.fragile) {
-    box(-w / 2, -h / 2, w, h, 5, "#a09895", ink, 2);
-    for (let y = -h / 2; y < h / 2 - 10; y += 26) {
-      box(-w / 2, y, w, 25, 5, "#bcb2a5", "#796566", 1.5);
-      for (
-        let x = -w / 2 + ((y + h / 2) % 52 ? 20 : 46);
-        x < w / 2 - 4;
-        x += 49
-      )
-        path([x, y, x, y + 24], null, "#796566", 1.6);
-      path([-w / 2 + 4, y + 4, w / 2 - 5, y + 4], null, "#e2d7bc", 2);
-    }
-    box(-w / 2, -h / 2, w, 9, 3, "#87ad69", ink, 1.5);
-  } else {
-    const edge = type ? ink : wood;
-    box(
-      -w / 2,
-      -h / 2,
-      w,
-      h,
-      Math.min(5, h / 2),
-      type ? (p.jack ? "#e75b44" : "#5bc1af") : "#d99555",
-      edge,
-      2.2,
-    );
-    path(
-      [-w / 2 + 4, 3 - h / 2, w / 2 - 4, 3 - h / 2],
-      null,
-      type ? "#fff1ab" : "#ffd08a",
-      2,
-    );
-    if (!type) {
-      for (let j = 8; j < h - 2; j += 8)
-        path(
-          [
-            -w * 0.37,
-            j - h / 2,
-            -w * 0.1,
-            j - h / 2 + 2,
-            w * 0.31,
-            j - h / 2 - 1,
-          ],
-          null,
-          "#99532f66",
-          1.5,
-        );
-      if (w > 55) oval(-w * 0.17, 1, 7, 2, null, "#a75c37", 1.3);
-    }
-    if (p.jack)
-      for (let x = -30; x <= 30; x += 15)
-        path([x - 4, 3, x, -2, x + 4, 3], null, cream, 2);
-    for (const side of [-1, 1])
-      oval(
-        w > h ? side * (w / 2 - 9) : 0,
-        h > w ? side * (h / 2 - 10) : 0,
-        2.4,
-        2.4,
-        type ? cream : "#ffe1a2",
-        edge,
-        1.4,
-      );
-  }
+import { point, marker } from "./sim.js";
+const red = "#cd3733",
+  deep = "#322d41",
+  aqua = "#007f78",
+  mint = "#b2f5d9",
+  gold = "#ffc055";
+const line = (x, y, u, v, c, w = 2) => path([x, y, u, v], null, c, w);
+function at(x, y, angle, draw) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  draw();
+  g.restore();
 }
-export function icon(canvas, p, i, mood) {
+function text(x, y, s, c, size = 12) {
+  g.fillStyle = c;
+  g.textAlign = "center";
+  g.font = "600 " + size + "px Fredoka";
+  g.fillText(s, x, y);
+}
+function bolt(x, y, r = 3) {
+  oval(x, y, r, r, "#ffdc93", ink, 1.3);
+  line(x - 1, y - 1, x + 1, y + 1, ink, 1);
+}
+function sack(x, y) {
+  box(x - 13, y - 6, 26, 12, 5, "#d99d63", ink, 1.6);
+  line(x - 8, y - 3, x + 7, y - 3, "#ffdf96");
+  for (let j = -6; j <= 6; j += 4)
+    line(x + j, y + 2, x + j + 1, y + 4, wood, 1);
+}
+function balloon(x, y, c) {
+  oval(x, y, 10, 13, c, ink, 1.5);
+  oval(x - 3, y - 5, 2, 3, cream);
+  path([x, y + 11, x - 3, y + 15, x + 3, y + 15, x, y + 11], c, ink, 1);
+}
+function pad(x, y, w, h) {
+  box(x - w / 2, y - h, w, h, Math.min(h / 2, 11), "#ffac49", ink);
+  line(x - w * 0.32, y - h * 0.72, x + w * 0.32, y - h * 0.72, "#ffe4a0", 2);
+  line(x, y - h, x, y, "#c88138", 1.6);
+  box(x - w / 2 - 2, y - 3, w + 4, 6, 2, aqua, ink, 1.5);
+}
+function strut(x, y, height, spent = false) {
+  box(x - 3, y - height, 6, height, 2, "#f8eab6", ink, 1.5);
+  box(
+    x - 6,
+    y - height * 0.65,
+    12,
+    height * 0.65,
+    3,
+    spent ? red : "#50cabc",
+    ink,
+    1.5,
+  );
+  for (let i = 1; i < 4; i++)
+    line(
+      x - 4,
+      y - i * height * 0.14,
+      x + 4,
+      y - i * height * 0.14 - 2,
+      ink,
+      1.4,
+    );
+  for (const v of [y, y - height]) box(x - 10, v - 2, 20, 4, 2, deep);
+}
+function spring(x, y, angle) {
+  at(x, y, angle, () => {
+    path([-7, 0, 8, -4, -8, -8, 8, -12, -8, -16, 7, -20], null, ink, 3);
+    box(-18, -23, 36, 6, 3, "#8ddca9", ink, 1.6);
+    line(-12, 0, 12, 0, deep, 4);
+  });
+}
+function pop(x, y, angle = 0) {
+  at(x, y, angle, () => {
+    path([0, 12, -10, -7, 10, -7, 0, 12], aqua, deep, 1.7);
+    line(-6, -1, 6, -3, mint, 3);
+    box(-11, -10, 22, 5, 2, mint, deep, 1.4);
+    for (let j = -1; j <= 1; j++)
+      line(j * 5, -14, j * 9, -18, j === 0 ? gold : aqua, 2.8);
+  });
+}
+export function icon(canvas, k, i, mood) {
   g = surface(canvas, 64, 54);
   g.translate(32, 27);
-  if (!p) {
+  if (!k) {
     g.scale(1.04, 1.04);
     g.translate(0, 3);
     chick(i, 1, mood);
     return;
   }
-  if (!p.r && p.type !== "Balloon") {
-    g.rotate(-0.42);
-    g.scale(50 / p.w, 0.78);
+  if (k === "Airbag") pad(0, 13, 42, 26);
+  if (k === "Damper") at(0, 0, 0.4, () => strut(0, 17, 34));
+  if (k === "Spring") spring(0, 13, -0.24);
+  if (k === "Balloons") {
+    path([-9, 2, 0, 21, 10, 1], null, ink, 1.4);
+    balloon(-9, -3, "#ffa96a");
+    balloon(9, -8, "#5bd4bc");
   }
-  if (p.jack) {
-    box(-38, 1, 76, 22, 3, teal, ink, 3);
-    g.translate(0, -7);
+  if (k === "Pop") {
+    g.scale(1.3, 1.3);
+    pop(-1, 3, 0.62);
   }
-  piece(p);
+  if (k === "Bags") {
+    sack(-9, 9);
+    sack(10, 9);
+    sack(0, -3);
+  }
+  if (k === "Rope") {
+    for (let i = 0; i < 3; i++) {
+      oval(-6 + i * 3, 1, 13, 15, null, wood, 5);
+      oval(-6 + i * 3, 1, 13, 15, null, "#ffd27d", 2);
+    }
+    path([7, -11, 18, 3, 16, 12, 11, 12, 9, 8], null, aqua, 4);
+  }
 }
-function badge(x, y, label) {
+function puff(x, y, t, party = false) {
+  if (t < 0 || t >= 1) return;
   g.save();
-  g.translate(Math.max(32, Math.min(368, x)), Math.min(466, Math.max(78, y)));
-  box(-29, -10, 58, 20, 10, "#633951");
-  g.fillStyle = cream;
-  g.font = "600 12px Fredoka";
-  g.textAlign = "center";
-  g.fillText(label, 0, 4);
+  g.globalAlpha = 1 - t;
+  oval(x, y, t * 36 + 5, t * 36 + 5, null, party ? aqua : cream, 4);
+  for (let i = 0; i < (party ? 26 : 12); i++) {
+    const a = i * 2.4,
+      r = ((i % 6) + 3) * t * 7,
+      u = x + Math.cos(a) * r,
+      v = y + Math.sin(a) * r + t * t * 40 - t * 20;
+    if (party)
+      at(u, v, i + t * 10, () =>
+        box(
+          -2,
+          -4,
+          4,
+          8,
+          1,
+          [aqua, "#ffca3d", "#fff", "#fe7c57", "#ad81de"][i % 5],
+        ),
+      );
+    else oval(u, v, 6 * t + 2, 6 * t + 2, i % 2 ? "#fff4d8" : "#e9b878");
+  }
   g.restore();
 }
-export function handle(p) {
-  const theta = (p.a * Math.PI) / 180;
-  const x = 52 * Math.sin(theta),
-    y = -52 * Math.cos(theta);
-  if (p.jack && p.y - y < 452 && p.y - y > 20 && p.x - x > 18 && p.x - x < 382)
-    return [p.x - x, p.y - y];
-  const side =
-    p.x + x < 19 || p.x + x > 381 || p.y + y > 452 || p.y + y < 20 ? -1 : 1;
-  return [p.x + x * side, p.y + y * side];
-}
-function dust(x, y, t, amount = 5) {
-  for (let i = 0; i < amount; i++) {
-    const u = (t + i * 0.351) % 1;
+function crack(x, y, t, a) {
+  g.save();
+  g.translate(x, y);
+  g.globalAlpha = Math.min(1, 0.58 + a);
+  path([-4, -7, 2, -2, -3, 1, 3, 7], null, wood, 1.7);
+  path([-3, 0, -9, -3], null, cream, 1.6);
+  for (let j = 0; j < 4; j++) {
+    const u = (t * 0.85 + j * 0.27) % 1;
+    g.globalAlpha = 1 - u;
     oval(
-      x + Math.sin(i * 43 + 1) * u * 21,
-      y + u * 24,
-      1 + u * 2,
-      1 + u * 2,
-      "rgba(255,247,200," + (1 - u) + ")",
+      Math.sin(j * 5.8) * u * 16,
+      6 + u * 20,
+      u * 2 + 0.6,
+      u * 2 + 0.6,
+      "#fff1c9",
     );
   }
-}
-function stress(p, t) {
-  const u = Math.min(1.35, p.stress || 0),
-    weak = p.fragile;
-  const root =
-    p.bolts === 1 ? p.ends.find((e) => e.target).dir * p.w * 0.39 : 0;
-  if (!weak && u < 0.3) return;
-  g.save();
-  g.translate(root, 0);
-  if (u > 0.3)
-    oval(0, 0, 16, 4, "rgba(255,249,205," + Math.min(0.88, u * 0.65) + ")");
-  path([-6, -p.h / 2, -1, -2, -5, 1, 2, p.h / 2], null, "#783e37", 1.6);
-  path([-4, 1, -13, 2], null, "#713934", 1.2);
-  if (u > 0.55 || weak) {
-    path([3, 3, 12, -4, 7, -2, 15, -10], null, "#ffeaab", 2);
-    dust(1, 4, t * 1.8, 7);
-  }
   g.restore();
 }
-function brace(p, t, ok, active) {
-  const u = Math.min(1.5, p.stress || 0),
-    h = p.h / 2,
-    w = p.w / 2;
-  const sag = Math.min(11, Math.sqrt(u) * 6);
-  const start = p.ends[0].target ? 0 : sag,
-    end = p.ends[1].target ? 0 : sag;
-  const curve = (dy) =>
-    g.quadraticCurveTo(0, sag * (p.bolts === 2 ? 1.7 : 0.45) + dy, w, end + dy);
-  g.beginPath();
-  g.moveTo(-w, start - h);
-  curve(-h);
-  g.lineTo(w, end + h);
-  g.quadraticCurveTo(0, sag * (p.bolts === 2 ? 1.7 : 0.45) + h, -w, start + h);
-  g.closePath();
-  fill(u > 0.8 ? "#ffd790" : "#59bcaa", active && !ok ? "#c63526" : ink, 2);
-  g.beginPath();
-  g.moveTo(-w, start - h + 3);
-  curve(-h + 3);
-  fill(null, "#c3f4c5", 1.8);
-  g.save();
-  g.translate(0, p.bolts === 1 ? 0 : sag * 0.8);
-  stress(p, t);
-  g.restore();
-  for (const e of p.ends) {
-    if (!active && !e.target) continue;
-    const x = e.dir * (w - 6),
-      y = e.target ? 0 : sag;
-    const attached = e.target && ok;
-    oval(x, y, 7, 7, attached ? "#19864c" : "#c83f32", "#fffce7", 1.6);
-    if (attached) {
-      path([x - 3, y - 1, x - 1, y + 2, x + 4, y - 3], null, "white", 1.9);
-    } else path([x - 3, y - 3, x + 3, y + 3], null, "white", 2);
-    if (!attached) path([x - 3, y + 3, x + 3, y - 3], null, "white", 2);
+function column(x, y, end, w, load, t) {
+  const h = end - y;
+  if (h < 1) return;
+  box(
+    x - w / 2,
+    y,
+    w,
+    h,
+    3,
+    load > 4 ? "#c35436" : load > 2 ? "#c07741" : "#d9a875",
+    wood,
+    1.6,
+  );
+  line(x - w / 2 + 3, y + 2, x - w / 2 + 3, end - 3, "#ffd99b", 2);
+  for (let j = y + 16; j < end - 9; j += 27) {
+    path([x - 4, j, x, j + 4, x + 4, j], null, "#7f443184", 2);
+  }
+  box(x - w / 2 - 3, end - 6, w + 6, 7, 2, "#846359", wood, 1.6);
+  if (load > 2 && h > 40) crack(x, y + 31, t, 0.4);
+}
+// Estimate carried weight for the illustration only. Never feed this back into Rapier.
+function stress(scene) {
+  for (const d of scene.decks) {
+    d.load = d.mass;
+    if (
+      d.weight &&
+      scene.pins.some(
+        (p) => p.d === d.i && p.what === "weight" && p.broken == null,
+      )
+    )
+      d.load += d.weight;
+    for (const p of scene.pips)
+      if (Math.abs(p.y - d.y + 23) < 7 && Math.abs(p.x - d.x) < d.w / 2)
+        d.load += 0.21;
+    for (const z of scene.gear || [])
+      for (const n of [z.m, z.second])
+        if (n?.d === d.i)
+          d.load += z.k === "Bags" ? 1.55 : z.k === "Balloons" ? -1 : 0;
+    if (d.prev != null) {
+      const top = scene.decks[d.prev];
+      if (
+        d.y - top.y < 61 ||
+        scene.pins.some((p) => p.d === top.i && p.broken == null)
+      )
+        d.load += top.load;
+    }
+    d.load = Math.max(0.2, d.load);
   }
 }
-function beads(p, tick) {
-  const u = (tick - p.broken) / 60;
-  if (u >= 1) return;
-  g.save();
-  g.translate(p.x, p.y);
-  g.rotate(p.angle || 0);
-  g.globalAlpha = 1 - u;
-  for (const d of [-1, 1]) {
+function frame(scene, t, tick) {
+  // The pale X braces are the fixed rear frame. Foreground members carry the decks.
+  for (const d of scene.decks) {
+    const { ox: x, oy: y, w } = d;
     g.save();
-    g.translate(d * (p.w / 4 + u * 12), 120 * u * u);
-    g.rotate(d * -u * 1.4);
-    box(
-      -p.w / 4,
-      -p.h / 2,
-      p.w / 2 - 3,
-      p.h,
-      3,
-      p.brace ? "#69bdac" : "#e2a163",
-      wood,
-    );
+    g.globalAlpha = 0.4;
+    const h = d.guide
+      ? scene.decks[d.next]?.oy || 421
+      : Math.min(421, y + (d.rise || 30) + 77);
+    for (const dir of [-1, 1]) {
+      const edge = x + dir * (w / 2 + 7);
+      box(edge - 4, y, 8, h - y, 2, "#96735b");
+      line(edge, y + 7, x - dir * (w / 2 + 7), h, "#ac8259", 6);
+    }
     g.restore();
   }
-  dust(0, 0, u, 15);
-  g.restore();
+  for (const d of scene.decks) {
+    const { ox: x, oy: y } = d;
+    if (d.guide) continue;
+    const z = y + d.rise;
+    column(
+      d.pivot,
+      z,
+      Math.min(
+        424,
+        z +
+          Math.max(
+            36,
+            Math.min(
+              422 - z,
+              ...scene.decks
+                .filter((q) => q.ox === x && q.oy > y)
+                .map((q) => q.oy - z - 68),
+            ),
+          ),
+      ),
+      19,
+      d.load,
+      t,
+    );
+    const sx = x - d.dir * 54;
+    box(sx - 10, y + 12, 20, 10, 3, "#987662", ink, 1.5);
+    line(sx, y + 21, d.pivot, z + 27, "#775c4f", 5);
+  }
+  for (const p of scene.pins) {
+    const d = scene.decks[p.d];
+    if (p.what === "weight" || p.broken != null) continue;
+    const bottom = d.guide
+      ? scene.decks[d.next]?.oy - 8 || 423
+      : d.oy + Math.max(47, d.rise + 27);
+    const end = Number.isFinite(bottom) ? bottom : 424;
+    const y = d.oy + 7,
+      load = d.load;
+    if (d.guide && d.next != null) {
+      for (const dir of [-1, 1])
+        line(
+          p.x,
+          p.y + 12,
+          p.x + dir * (d.w / 2 - 15),
+          end - 7,
+          "#95633a91",
+          4,
+        );
+    }
+    column(p.x, y, end, d.guide ? 18 : 13, load, t);
+    box(
+      p.x - (d.guide ? 19 : 12),
+      y,
+      d.guide ? 38 : 24,
+      10,
+      2,
+      "#f9bd6e",
+      wood,
+      1.6,
+    );
+    if (p.at == null) crack(p.x, p.y + 4, t, 0.6);
+  }
 }
-function backdrop(items) {
-  // Truss and outer posts define the independent work areas.
-  for (const x of [0, 200, 400]) {
-    box(x - 7, 71, 14, 354, 5, "#ad7952", "#764e41", 2);
-    for (let y = 78; y < 416; y += 23) {
-      path([x - 5, y + 15, x + 5, y], null, "#f5c37f", 3);
-      oval(x, y, 2, 2, "#f7de99", wood, 1);
+function ballast() {
+  box(-9, -16, 18, 32, 3, "#5b5663", deep, 2);
+  for (let j = -12; j < 11; j += 9) path([-7, j + 6, 6, j], null, "#ffd36e", 4);
+}
+function deck(d, t, scene) {
+  const { w, x, y, a } = d,
+    r = w / 2,
+    hot = Math.min(1, d.load / 5);
+  const wobble = scene.world ? 0 : Math.sin(t * 8 + d.i) * 0.008 * hot;
+  at(x, y, a + wobble, () => {
+    if (d.guide && d.next != null) {
+      for (const side of [-1, 1]) {
+        const x = side * (r - 6);
+        box(x - 5, 2, 10, 47, 2, "#89614f", ink, 1.5);
+        box(x - 8, 44, 16, 7, 2, "#f5bb69", ink, 1.6);
+      }
+    }
+    if (!d.guide && d.rise) {
+      box(-d.bias - 6, 0, 12, d.rise, 3, "#d98d52", wood);
+      for (const side of [-1, 1])
+        line(-d.bias, d.rise - 6, -d.bias + side * 29, 4, wood, 4);
+    }
+    if (!d.guide) box(-d.dir * 65 - 4, -18, 8, 17, 2, "#c47843", ink, 1.5);
+    const grad = g.createLinearGradient(-r, 0, r, 0);
+    grad.addColorStop(0, "#d6a070");
+    grad.addColorStop(
+      Math.min(0.89, Math.max(0.11, 0.5 - (d.bias || 0) / w)),
+      hot > 0.8 ? "#d35837" : "#ee9554",
+    );
+    grad.addColorStop(1, "#dfab72");
+    const sag = hot * 3;
+    g.beginPath();
+    g.moveTo(-r, -7);
+    g.quadraticCurveTo(0, -7 + sag, r, -7);
+    g.lineTo(r, 6);
+    g.quadraticCurveTo(0, 6 + sag, -r, 6);
+    g.closePath();
+    fill(grad, wood, 2);
+    line(-r + 3, -4, r - 3, -4, "#ffe1a4", 2);
+    for (const s of [-1, 1]) bolt(s * (r - 10), 0);
+    const center = -(d.bias || 0);
+    crack(center, 0, t, hot);
+    if (hot > 0.62)
+      for (const sign of [1, -1])
+        path(
+          [
+            center + sign * 6,
+            5,
+            center + sign * 14,
+            -1,
+            center + sign * 13,
+            3,
+            center + sign * 24,
+            -2,
+          ],
+          null,
+          "#ffebbf",
+          1.7,
+        );
+    if (d.mass >= 3)
+      for (const j of [-1, 1])
+        box(j * (r - 24) - 4, -7, 8, 15, 2, "#827682", ink, 1);
+    if (
+      d.weight &&
+      scene.pins.some(
+        (p) => p.d === d.i && p.what === "weight" && p.broken == null,
+      )
+    )
+      at(d.dir * 79, 0, 0, ballast);
+  });
+  if (!d.guide) {
+    const x = d.pivot,
+      y = d.oy + d.rise;
+    oval(x, y, 11, 11, deep, wood, 1);
+    oval(x, y, 8, 8, gold, cream, 1.5);
+    path([x - 4, y - 3, x, y + 3, x + 4, y - 3], null, ink, 2.3);
+  }
+}
+function badge(x, y, s, color = deep) {
+  const w = 14 + 7 * s.length;
+  x = Math.min(397 - w / 2, Math.max(3 + w / 2, x));
+  y = Math.max(14, Math.min(466, y));
+  box(x - w / 2, y - 10, w, 20, 8, color, cream, 1.3);
+  text(x, y + 4, s, "white", 12);
+}
+const seconds = (tick) => (tick / 120).toFixed(2).replace(/0$/, "") + "s";
+function wired(scene, t, tick) {
+  for (const p of scene.pins) {
+    if (p.broken != null) {
+      if (p.broken === p.at && tick - p.broken < 12)
+        oval(p.x, p.y, 16, 16, "#fffbb2");
+      puff(p.x, p.y, (tick - p.broken) / 45);
+      continue;
+    }
+    if (p.at == null) continue;
+    const { x, y } = p,
+      dir = x < 200 ? -1 : 1;
+    const rail = dir < 0 ? 8 : 392;
+    path(
+      [x, y, x + dir * 12, y + 14, rail, y + 14, rail, 477],
+      null,
+      "#7e2734",
+      3,
+    );
+    path(
+      [x, y, x + dir * 12, y + 14, rail, y + 14, rail, 477],
+      null,
+      "#fa7661",
+      1.3,
+    );
+    at(x, y, 0, () => {
+      box(-11, -8, 22, 16, 4, red, "#70263a", 1.7);
+      for (const j of [-6, 6]) line(j, -7, j, 7, "#852538", 2);
+      oval(0, 0, 3.8, 3.8, Math.sin(t * 8) > 0 ? "#fff8a2" : "#ff8974", ink, 1);
+    });
+    const shift = x < 54 ? 1 : x > 346 ? -1 : dir;
+    badge(x + shift * 32, y + 26, seconds(Math.max(0, p.at - tick)), "#ad293a");
+  }
+}
+function equipment(scene, G, tick) {
+  const { k, d, m, second, b } = G;
+  if (k === "Bags" || k === "Balloons") {
+    for (const [j, n] of [m, second].entries()) {
+      if (!n) continue;
+      const q = scene.decks[n.d],
+        z = point(q, n.x - q.ox);
+      if (k === "Bags")
+        at(z.x, z.y, q.a, () => sack(0, 8 + (j && m === second ? 10 : 0)));
+      else {
+        const bx = Math.min(
+            387,
+            Math.max(13, z.x + (m === second ? (j ? 13 : -13) : 0)),
+          ),
+          by = Math.max(69, z.y - 57);
+        line(z.x, z.y, bx, by + 11, ink, 1.7);
+        oval(z.x, z.y, 5, 5, aqua, cream, 2);
+        balloon(bx, by, j ? "#55d5bb" : "#ffb55e");
+      }
     }
   }
-  for (const p of items.filter((p) => p.fragile && !p.broken)) {
-    const cx = p.x < 200 ? 96 : 304;
-    for (const d of [-1, 1]) {
-      const a = cx + d * 92,
-        b = p.x + d * (p.w / 2 - 5);
-      path([a, p.y - 58, b, p.y], null, wood, 3);
-      path([a, p.y - 58, b, p.y], null, "#fde3ab", 1.5);
-      oval(a, p.y - 58, 3, 3, "#ffe685", wood);
+  if (k === "Rope") {
+    const u = point(d, m.x - d.ox);
+    if (!G.snap) {
+      line(u.x, u.y, second.x, second.y, deep, 5);
+      line(u.x, u.y, second.x, second.y, "#efc776", 2.5);
+      for (const z of [u, second]) oval(z.x, z.y, 5, 5, aqua, cream, 1.5);
+    } else puff(u.x, u.y, (tick - G.snap) / 40);
+  }
+  if (k === "Pop") {
+    const x = m.x,
+      y = m.y;
+    if (G.flash != null) {
+      puff(x, y, (tick - G.flash) / 65, true);
+      return;
     }
+    const dx = x > 308 || x === 300 ? -1 : 1;
+    if (b === -1) {
+      if (m.what === "weight")
+        box(x - 12, y - 34, 24, 38, 4, "#47eac148", aqua, 3);
+      else box(x - 15, y - 6, 30, 45, 4, "#47eac14c", aqua, 3);
+    } else if (!scene.world) {
+      const a = (b * Math.PI) / 4 - Math.PI / 2;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.arc(x, y, 145, a - 0.863, a + 0.863);
+      g.closePath();
+      fill("#34e4cd34", aqua, 1.6);
+      at(x, y, a, () =>
+        path([21, 0, 80, 0, 71, -6, 80, 0, 71, 6], null, aqua, 3),
+      );
+    }
+    const u = x + dx * (d.guide ? 49 : 18),
+      v =
+        m.what === "weight"
+          ? x < 50
+            ? y - 75
+            : y - 44
+          : d.guide
+            ? y + 19
+            : y + 48;
+    line(x, y, u, v, aqua, 2);
+    pop(u, v, b === -1 ? 0.65 : (b * Math.PI) / 4);
+    badge(u + dx * 34, v, seconds(Math.max(0, G.t - tick)), aqua);
+  }
+  if (m.landing) {
+    const lower = scene.decks[d.next];
+    for (const side of [-1, 1]) {
+      const x = d.x + side * (d.w / 2 - 7),
+        y = lower.y - 8;
+      if (k === "Airbag") {
+        const h = G.hit ? Math.max(3, 33 * (1 - (tick - G.hit) / 63)) : 9;
+        pad(x, y, 29, h);
+      }
+      if (k === "Spring") spring(x, y, G.hit ? 0 : b * 0.37);
+      if (k === "Damper") strut(x, y, Math.max(6, y - d.y - 50), G.spent);
+    }
+  } else if (k === "Damper") {
+    const u = point(d, m.x - d.ox);
+    strut(m.x + 14, m.y + 39, Math.max(5, m.y + 39 - u.y - 5), G.spent);
   }
 }
-export function paint(ctx, bg, items, balloon, t, sim, selected, ok, level) {
+export function paint(ctx, bg, scene, time, targets = [], picked = []) {
   g = ctx;
   g.clearRect(0, 0, 400, 480);
   g.drawImage(bg, 0, 0, 400, 480);
-  const tick = sim?.tick || 0,
-    line = sim?.line ?? 412;
-  backdrop(items);
-  if (level.rise) {
-    if (line < 412) {
-      box(6, 426, 90, 42, 6, "#ffce5e");
-      path([15, 458, 39, 438, 46, 446, 77, 439], null, "#edaf40", 3);
-    }
-    const high = 412 - level.rise;
-    if (tick < level.delay + 144) {
-      g.setLineDash([6, 5]);
-      path([0, high, 400, high], null, "#9b622a", 2);
-      g.setLineDash([]);
-    }
-    if (line < 412) {
-      box(0, line, 400, 413 - line, 0, "#ffcd61");
-      for (let j = 0; j < 170; j++) {
-        const y = line + ((j * 31) % (413 - line)),
-          x = (j * 73) % 400;
-        path([x, y, x + 7, y + 4], null, j % 2 ? "#ffe79c" : "#eab24d", 3);
-      }
-      path([0, line, 400, line], null, "#98632d", 2);
-    }
+  const tick = scene.tick || 0;
+  stress(scene);
+  frame(scene, time, tick);
+  for (const d of scene.decks) deck(d, time, scene);
+  for (const q of scene.extras || []) at(q.x, q.y, q.a, ballast);
+  for (const [i, p] of scene.pips.entries()) {
+    const mood = p.saved
+      ? "saved"
+      : p.cracked
+        ? "dizzy"
+        : p.speed > 0.08
+          ? "panic"
+          : "idle";
+    at(p.x, p.y, 0, () => chick(i, time, mood, p.cracks));
   }
-  let i = 0;
-  for (const p of [
-    ...items.filter((p) => !p.pip),
-    ...items.filter((p) => p.pip),
-  ]) {
-    if (p.broken) {
-      beads(p, tick);
-      continue;
-    }
-    g.save();
-    g.translate(p.x, p.y);
-    if (!p.pip)
-      g.rotate(
-        (p.angle ?? ((p.a || 0) * Math.PI) / 180) +
-          (!sim && p.fragile ? 0.014 * Math.sin(t * 9 + p.x) : 0),
-      );
-    if (p.jack) {
-      if (!sim) {
-        g.save();
-        g.globalAlpha = 0.48;
-        g.setLineDash([5, 4]);
-        box(-p.w / 2, -87, p.w, 18, 5, "#ff9b62", ink);
-        path([0, 0, 0, -76], null, ink, 2);
-        path([-8, -59, 0, -68, 8, -59], null, ink, 3);
-        g.restore();
-      }
-      const d = Math.hypot(p.x - (p.ox ?? p.x), p.y - (p.oy ?? p.y));
-      box(-11, 0, 22, d + 10, 4, "#9fc6bc", ink);
-      for (let y = 10; y < d; y += 12) path([-10, y, 10, y + 7], null, teal, 3);
-    }
-    if (p.type && !p.brace)
-      box(
-        -p.w / 2 - 3,
-        -p.h / 2 - 3,
-        p.w + 6,
-        p.h + 6,
-        p.r ? 26 : 6,
-        null,
-        p === selected && !ok ? "#cf3224" : "#fffde8",
-        3,
-      );
-    if (p.brace) brace(p, t, p !== selected || ok, !sim);
-    else if (!p.pip) {
-      piece(p);
-      if (p.ice) {
-        box(-p.w / 2, -p.h / 2, p.w, p.h, 5, "#95e4f2", "#427b93");
-        for (let x = -p.w / 2 + 8; x < p.w / 2 - 6; x += 21)
-          path([x, 5, x + 8, -5], null, "#f2ffff", 3);
-      }
-      if (p.strain > 0.18) {
-        const x = Math.min(p.w * 0.4, Math.max(-p.w * 0.4, p.strainX || 0));
-        g.save();
-        g.translate(x, 0);
-        oval(
-          0,
-          0,
-          Math.min(p.w * 0.43, 19),
-          5,
-          "rgba(255,252,205," + Math.min(0.9, p.strain) + ")",
-        );
-        if (p.strain > 0.46)
-          path([-6, -5, 1, 2, 6, -7, 4, -2, 10, -9], null, "#fff4c9", 2);
-        g.restore();
-      }
-      if (p.fragile || p.stress) stress(p, t);
-      if (p.latch) path([-10, -4, 0, 4, 10, -4], null, "#b63734", 3);
-    } else {
-      const mood =
-        p.saved !== undefined
-          ? p.saved
-            ? "saved"
-            : "dizzy"
-          : p.y >= line || p.pin >= 36
-            ? "dizzy"
-            : p.speed > 0.04
-              ? "panic"
-              : "idle";
-      chick(i++, t, mood, p.cracks);
-    }
-    g.restore();
+  wired(scene, time, tick);
+  for (const z of scene.gear || []) equipment(scene, z, tick);
+  for (const target of targets) {
+    const m = marker(target),
+      used = picked.includes(target);
+    const r = 11 + Math.sin(time * 5);
+    oval(m.x, m.y, r + 3, r + 3, "#fffbd2ab");
+    oval(m.x, m.y, r, r, used ? "#23564f" : aqua, "white", 2);
+    text(m.x, m.y + 4, used ? "✓" : "+", cream, 15);
   }
-  if (balloon && !balloon.target) {
-    g.save();
-    g.translate(balloon.x, balloon.y);
-    piece(balloon);
-    g.restore();
-  }
-  if (balloon?.target) {
-    const b = balloon,
-      q = b.target;
-    if (sim) {
-      b.x = Math.min(
-        q.x < 200 ? 174 : 382,
-        Math.max(q.x < 200 ? 18 : 226, q.x + b.dx),
-      );
-      b.y = Math.min(449, Math.max(28, q.y + b.dy));
-    }
-    const r = q.r || 0;
-    g.save();
-    g.translate(q.x, q.y);
-    g.rotate(q.angle || 0);
-    box(
-      -(r || q.w / 2) - 4,
-      -(r || q.h / 2) - 4,
-      (r * 2 || q.w) + 8,
-      (r * 2 || q.h) + 8,
-      r ? 24 : 6,
-      null,
-      "#fff",
-      5,
-    );
-    box(
-      -(r || q.w / 2) - 4,
-      -(r || q.h / 2) - 4,
-      (r * 2 || q.w) + 8,
-      (r * 2 || q.h) + 8,
-      r ? 24 : 6,
-      null,
-      "#e54739",
-      2.6,
-    );
-    g.restore();
-    const y = q.y - (r || q.h / 2);
-    const anchorX = q.r
-      ? q.x
-      : q.x + Math.max(-q.w / 2 + 6, Math.min(q.w / 2 - 6, b.x - q.x));
-    const tie = q.r ? q.x : anchorX;
-    path([tie, y, b.x, b.y + 20], null, cream, 4);
-    path([tie, y, b.x, b.y + 20], null, ink, 1.7);
-    oval(tie, y, 4, 4, "#ffed94", ink, 1.4);
-    g.save();
-    g.translate(b.x, b.y);
-    piece(b);
-    g.restore();
-  }
-  const counter = (delay) =>
-    Math.max(0.1, (delay - tick) / 120).toFixed(1) + "s";
-  if (level.rise && tick < level.delay + 144)
-    badge(
-      200,
-      412 - level.rise,
-      tick < level.delay ? "↑ " + counter(level.delay) : "Rising",
-    );
-  for (const p of items) {
-    if (p.jack && tick < 240)
-      badge(
-        p.x + (selected === p ? (p.x < 200 ? 36 : -36) : 0),
-        p.y + 25,
-        ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][Math.round(p.a / 45) % 8] +
-          " " +
-          counter(240),
-      );
-    if (p.rock && tick < p.drop) {
-      path([52, 104, 85, 104, 85, 133], null, ink, 2);
-      path([80, 127, 85, 134, 90, 127], null, ink, 2);
-      badge(93, 91, "→ " + counter(p.drop));
-    }
-    if (p.sweep && tick < p.delay) {
-      g.setLineDash([4, 4]);
-      path([p.x, 305, 381, 305], null, "#ae3841", 2);
-      g.setLineDash([]);
-      path([373, 300, 381, 305, 373, 310], null, "#ae3841", 3);
-      badge(304, 293, "→ " + counter(p.delay));
-      for (const x of [225, 383])
-        path([x - 4, 383, x, 388, x + 4, 383], null, "#ae3841", 3);
-    }
-  }
-  if (selected && !selected.r && selected.type !== "Balloon") {
-    const [x, y] = handle(selected);
-    path([selected.x, selected.y, x, y], null, ink, 1.5);
-    oval(x, y, 15, 15, "#fff9e5", ink, 1.6);
-    g.beginPath();
-    g.arc(x, y, 7, -1, 3.9);
-    fill(null, ink, 2);
-    path([x + 1, y - 7, x + 8, y - 8, x + 6, y - 1], ink);
-  }
+  for (const m of picked)
+    if (!targets.includes(m)) oval(m.x, m.y, 7, 7, aqua, cream, 2);
 }
