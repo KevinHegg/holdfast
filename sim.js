@@ -112,7 +112,7 @@ export function diagram(l, plan) {
       deck("ABC"[i], 68 + 132 * i, 145, 110, 2, l.weights[i]);
     post("M", 9);
     post("N", 4);
-    s.shift = values.Wedge === "Lock" ? 3 : values.Wedge === "Split" ? 6 : 0;
+    s.shift = values.Wedge === "Split" ? 3 : values.Wedge === "Lock" ? 6 : 0;
     s.jack = values.Jack && start("C") >= 180;
   }
   // The charged pins are sized for the initial static load. They have no
@@ -169,7 +169,7 @@ export function simulation(l, plan = []) {
     d.body.setLinvel({ x: 0, y: 1 }, true);
     for (const p of pips)
       if (p.row === d.i) {
-        p.cracks = 2;
+        if (landing) p.cracks = 1;
         p.body.setBodyType(R.RigidBodyType.Dynamic, true);
         p.body.setLinvel({ x: p.dx * 0.018, y: 1 }, true);
       }
@@ -192,6 +192,7 @@ export function simulation(l, plan = []) {
     return true;
   }
   function run(d, x, y, seconds, kind) {
+    d.destination = { x, y, kind };
     d.motion = { start: s.tick, x, y, duration: ticks(seconds), kind };
   }
   function activate(d) {
@@ -283,11 +284,11 @@ export function simulation(l, plan = []) {
         log("Jack took C. Total " + s.jackLoad + " / 24.");
         return;
       }
-      const raised = i === 1 && values.Wedge === "Lock";
+      const raised = i === 1 && values.Wedge === "Split";
       const stroke = i === 2 ? 3 * n : 3;
       run(
         d,
-        x + (i === 1 && values.Wedge === "Split" ? 32 : 0),
+        x + (i === 1 && values.Wedge === "Lock" ? 32 : 0),
         y + stroke * 18 - (raised ? 12 : 0),
         0.4 * (i === 2 ? n : 1),
         "rail",
@@ -314,6 +315,9 @@ export function simulation(l, plan = []) {
         );
         for (const p of pips) {
           p.cracked = true;
+          p.cracks = 2;
+          p.hit = s.tick;
+          d.launched = true;
           p.body.setBodyType(R.RigidBodyType.Dynamic, true);
           p.body.setLinvel({ x: p.dx * 0.02, y: -6 }, true);
         }
@@ -477,11 +481,11 @@ export function simulation(l, plan = []) {
       if (q.row != null) {
         const v = q.body.linvel();
         q.speed = v.x * v.x + v.y * v.y;
-        if (
-          q.y >= 410 ||
-          (decks[q.row].fail != null && s.tick - decks[q.row].fail > 38)
-        )
+        if (q.y >= 410 && !q.cracked) {
+          q.cracks = 2;
           q.cracked = true;
+          q.hit = s.tick;
+        }
       }
     }
     s.tick++;
@@ -495,4 +499,43 @@ export function simulation(l, plan = []) {
     return !!s.done;
   }
   return Object.assign(s, { world, step });
+}
+// Predict loads by running the real contact logic up to the last transfer.
+// Do not infer failures from a second set of thresholds in the renderer.
+const predictions = new WeakMap();
+export function preview(level, plan) {
+  const board = diagram(level, plan);
+  let cache = predictions.get(level);
+  if (!cache) {
+    cache = new Map();
+    predictions.set(level, cache);
+  }
+  const key = plan.slice().sort().join("|");
+  if (!cache.has(key)) {
+    const probe = simulation(level, plan);
+    try {
+      while (!probe.step()) {
+        if (
+          probe.tick > probe.pins.at(-1).at &&
+          probe.decks.every((d) => d.fail != null || !d.motion)
+        )
+          break;
+      }
+      const { posts, decks, jackLoad } = probe;
+      cache.set(key, {
+        posts,
+        jackLoad,
+        rows: decks.map((d) => ({
+          fail: d.fail != null,
+          launch: !!d.launched,
+          stop: d.destination,
+          supports: d.supports || [],
+        })),
+      });
+    } finally {
+      probe.world.free();
+    }
+  }
+  board.forecast = cache.get(key);
+  return board;
 }

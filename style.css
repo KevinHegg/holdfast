@@ -561,3 +561,196 @@ article {
 #reason b {
   color: #086662;
 }
+#story {
+  font-size: 13px;
+  color: #61515a;
+  letter-spacing: -0.15px;
+}
+#time {
+  font-size: 11px;
+  border-radius: 14px;
+  padding: 5px 9px;
+  background: #ffe0be;
+  color: #934032;
+}
+#timeline button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 15px;
+  min-width: 0;
+}
+#timeline i {
+  display: block;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--arc), #60353225 0);
+  mask: radial-gradient(transparent 40%, #000 45%);
+}
+#timeline i:before,
+#timeline i:after {
+  display: none;
+}
+#timeline button small {
+  letter-spacing: 0;
+  font: 700 12px Nunito;
+}
+#timeline:has(:nth-child(4)) button {
+  gap: 3px;
+  font-size: 12px;
+}
+#timeline:has(:nth-child(4)) i {
+  width: 11px;
+  height: 11px;
+}
+#timeline:has(:nth-child(5)) i {
+  display: none;
+}
+#timeline:has(:nth-child(5)) button {
+  flex-direction: column;
+  gap: 0;
+}
+#hint {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+}
+#hint b {
+  font: 600 16px Fredoka;
+}
+#hint button {
+  box-shadow: none;
+  height: 34px;
+  width: 84px;
+  color: #225e60;
+  font: 600 14px Fredoka;
+  background: #fffdfa;
+  border-radius: 13px;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.legend em {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #d13037;
+  box-shadow: 0 0 0 4px #f9bfae;
+}
+#verbs {
+  justify-content: center;
+}
+#verbs:not(.many) button {
+  height: 70px;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 2px;
+}
+#verbs button svg {
+  display: block;
+  height: 31px;
+  max-width: 95%;
+  flex-shrink: 0;
+}
+#verbs button span {
+  display: block;
+  line-height: 1.08;
+}
+#verbs button.active {
+  position: relative;
+}
+#verbs button.active:after {
+  content: "✓";
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  font-size: 12px;
+}
+#verbs.many button.active:after {
+  content: none;
+}
+#verbs.many button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 12px;
+  padding: 0 1px;
+}
+#verbs.many button svg {
+  width: 25px;
+}
+#verbs:has(:nth-child(5)):not(.many) button {
+  font-size: 12px;
+}
+#verbs.choices button:only-child {
+  flex-direction: row;
+  gap: 14px;
+  font-size: 18px;
+}
+#verbs.choices button:only-child svg {
+  height: 38px;
+}
+#verbs.choices button[data-move="Jack J"]:not(.active) {
+  background: #c4f6df;
+  border-color: #489f8f;
+  box-shadow: 0 3px #338674;
+  color: #104f53;
+}
+#edits > span {
+  color: #91765c;
+}
+.tall #verbs:not(.many) button {
+  height: 89px;
+  font-size: 16px;
+}
+.tall #verbs:not(.many) button svg {
+  height: 42px;
+}
+.tall #verbs.many button {
+  height: 49px;
+}
+#verbs button:hover,
+#hint button:hover {
+  border-color: teal;
+}
+.reading {
+  padding: 9px;
+  display: flex;
+  justify-content: space-between;
+  background: #f5e7c9;
+  border-bottom: 2px solid #fff8e6;
+  border-radius: 10px;
+  gap: 6px;
+  text-align: right;
+  font: 700 14px Nunito;
+}
+.reading b {
+  color: #086662;
+  text-align: left;
+}
+details {
+  margin: 12px 0;
+}
+summary {
+  cursor: pointer;
+  color: #186663;
+}
+#hint:only-child,
+footer:has(#actions[hidden]) #hint {
+  justify-content: center;
+}

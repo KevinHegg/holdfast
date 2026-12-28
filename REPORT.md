@@ -1,31 +1,57 @@
-# Holdfast · Machine test
+# Holdfast · Visual intuition
 
-[Play before reading the solutions](https://kevinhegg.github.io/holdfast/)
+[Play the six levels](https://kevinhegg.github.io/holdfast/) before reading the solutions.
 
-## Verdict
+## Will this feel clever?
 
-I would run another blind playtest. The strongest puzzle is the shared rail. You can predict the split, watch one side pick up the other deck’s weight, and explain exactly why the second arrival breaks a post or leaves it at capacity. The most surprising move is sending **more** weight to an already overloaded line because one pulley divides both contributions.
+I think the switchback and shared rail have the best chance. On the switchback you can see a Pip headed for the wrong dock, move the slide, then realize that getting there faster creates a second problem. On the rail you can move a problem from one post to another and catch both loads together. Both give you a reason to predict what will happen before you fire.
 
-I am less convinced by the difficulty of Levels 3 and 4. A player can compare the inspector rows to find the two viable ratios. The jack deadline is conspicuous. Also, “brace the shared post, jack the other deck” still clears the finale without using the wedge. I kept that physically consistent solution. A low winning percentage overstates the difficulty because some legal edits, especially bracing a charged pin, are obviously unhelpful. These are observations from simulations and scripted playthroughs. A fresh human player has yet to test this build.
+**The brake is the weak spot.** Reading a needle is easy. Understanding why a softer pull needs a longer lever is harder. Someone could hunt for green without learning the connection. The first two tutorials are intentionally generous, and the low proportion of winning pairs later on exaggerates difficulty because some edits are obviously unhelpful.
+
+The walkthrough below is my reading of the pictures. No new human playtest has run. I would ask a fresh player to point to the next break and explain what the next edit will change **before tapping it**, especially on the brake and rail. That distinguishes prediction from searching for a calm board.
+
+## Reading the board
+
+| Cue | What to watch |
+|---|---|
+| Weight | A moving glow runs along the load path. Thick trails carry more. Follow them through beams, ropes and posts to see where the weight goes. |
+| Strain and failure | Loaded wood bows, warms, splinters and shakes. Pips lean, grip and panic. Amber can hold. A red pulse and broken-wood mark warn of a break. A wired charge and emptying ring mark a scheduled cut. |
+| Lever and pulley | The triangle moves to change the arm lengths. Dashed arcs show the swing and a red toss shows a launch. Count hanging lines and compare the ghost deck to the hay. The brake needle shows too little push, a holding range and too much push. |
+| Ramp and cart | Follow the moving ghost, streaks and striped destination. A slide gets steeper and faster as its reach shortens. A cart drops to its track and rolls. A cushion squashes on arrival. |
+| Screw jack and Delay | The grey handle is idle. Selecting it costs nothing. **Turn jack (1 change)** starts the crank. Watch the filling ring race the fuse. Delay moves the charge on the strip and extends its burn. |
+| Wedge and Brace | Split branches the stream. Lock right routes it all to the right. Straps stiffen timber and ease strain. They cannot stop a charge. |
+
+There is no formula strip. **Details** holds the measurements, and **What happened?** expands the arithmetic after a run. Previewing simulates the plan through the load transfers and caches the result for that plan. The live run uses the same rules. The preview is a diagram of the stops, paths and danger, not a replay of flying debris.
+
+## Solving from pictures alone
+
+1. **The little seesaw.** Look for the red toss above the long arm. Center the triangle with **Even arms**. The toss disappears and the deck stops just below the chicks. Leave the spare change alone.
+2. **Out of rope.** Compare the dashed decks. Extra strands soften the pull but put the outline in the straw. **Twin lines** leave a gap above the hay. The amber post can bend that far.
+3. **Catch the brake.** Add a pulley until the cable stops flashing. Now the pointer falls short. Move the triangle with **Long arm** until the pointer sits in green with the deck clear of the hay. Either rope bundle works at that notch.
+4. **Beat the fuse.** Tap the grey crank and turn it. The ghost runs out of time before reaching the deck. Delay the red charge until the jack comes first on the strip. Watch the head meet the falling deck.
+5. **The switchback.** Aim the **Steep** slide at the near stripes. The streaking chick reaches the dock but the post pulses red. Put a **Cushion** there to soften the landing. The gentle slide to the far stripes with a strapped post also works.
+6. **The shared rail.** Watch the middle stream pile onto the left rail. Choose **Split**. The left settles to amber and the right still pulses. Choose the fullest rope bundle on the right to thin the combined pull. Both branches now hold, and the right ghost stays above the straw.
 
 ## Exhaustive results
 
-The sweep ran the game simulation to completion for **380 plans** across six levels, including 6 empty plans, 65 singles and 309 distinct pairs. Every notch, rope count, mode and destination is a separate choice. One change per target. A ramp and a cart occupy the same route. Reversing two choices counts only once. “Half” includes full rescues.
+The sweep ran **357 plans** to completion. That includes six empty plans, 63 singles and 288 unordered legal pairs. Every notch, rope count, slope, route and mode counts separately. Each target takes one edit, so a ramp and a cart compete for the same route.
 
-| Level | No edits | Best single | Singles tested | Full pairs / legal pairs | Full rate | Pairs saving at least half |
-|---|---:|---|---:|---:|---:|---:|
-| 1 · The long stroke · tutorial | 0/4 | 4/4 · Lever 1:1 | 8 | 5/21 | 23.8% | 5 |
-| 2 · Out of rope · tutorial | 0/4 | 4/4 · Two ropes | 7 | 4/16 | 25.0% | 4 |
-| 3 · Compound interest | 0/4 | 0/4 · all tied | 10 | 2/37 | 5.4% | 2 |
-| 4 · Borrowed time | 0/5 | 0/5 · all tied | 8 | 2/23 | 8.7% | 2 |
-| 5 · The switchback | 1/4 | 1/4 · e.g. Ramp 54° | 14 | 4/72 | 5.6% | 4 |
-| 6 · The shared rail | 0/6 | 4/6 · Brace M | 18 | 5/140 | 3.6% | 17 |
+| Level | No edits | Best single | Singles tested | Full saves / legal pairs | Full rate |
+|---|---:|---|---:|---:|---:|
+| 1 · The little seesaw · tutorial | 0/4 | 4/4 · Even arms | 7 | 4/16 | 25.0% |
+| 2 · Out of rope · tutorial | 0/4 | 4/4 · Twin lines | 7 | 4/16 | 25.0% |
+| 3 · Catch the brake | 0/4 | 0/4 · all tied | 10 | 2/37 | 5.4% |
+| 4 · Beat the fuse | 0/5 | 0/5 · all tied | 8 | 2/23 | 8.7% |
+| 5 · The switchback | 1/4 | 1/4 · including Steep | 14 | 4/72 | 5.6% |
+| 6 · The shared rail | 0/6 | 2/6 · Triple lines, either wedge or Jack | 17 | 3/124 | 2.4% |
 
-Every empty score is at most one third. No single wins after the tutorials. **13 of 272** non-tutorial pairs save everyone. Brace appears in five of those 13. No verb appears in every winning pair. All six machines contribute to at least one full save. The 70° slope and Far cart never win. The 3:1 lever needs a second change to win in the tutorial and never wins the compound level. The Cart is useful, though the near route overlaps the ramp’s role.
+Every empty run saves at most a third. Only the tutorials allow a single-edit win. **11 of 256** pairs save everyone after the tutorials. No verb appears in every winning pair. All ten verbs participate in a win. The longest lever, steepest ramp and far cart never win in these levels.
 
-## Rules and tradeoffs
+**Brace bypass closed.** The moving rail M rides in a collar and cannot take a fixed splint. Every remaining Jack plus Brace combination (A, B, C or N) saves exactly **2/6**. Every full rescue uses the wedge. The complete list is Split with Triple lines, Split with Jack, and Lock right with Jack. On the timing level, bracing both A and B saves **0/5**. Delay A with Jack and Sever D with Brace B each save **5/5**.
 
-All quantities are puzzle units. Crossing a limit breaks the receiving support immediately. Equality holds. A broken post drops every deck relying on it. An unconnected deck falls when its pin is cut. A failed deck, a launch or reaching the hay cracks a shell. Riders can survive a hard landing on an intact dock, with scuffs during the descent. The results count intact shells.
+## Model and checks
+
+All quantities are puzzle units. Crossing a limit breaks the receiving support immediately. Equality holds. A broken post drops every deck relying on it. An unconnected deck falls when its pin is cut. A failed deck, a launch or reaching the hay cracks a shell. Riders can survive a hard landing on an intact dock, with scuffs on impact. The results count intact shells.
 
 | Edit | Transformation | Cost or condition |
 |---|---|---|
@@ -37,29 +63,16 @@ All quantities are puzzle units. Crossing a limit breaks the receiving support i
 | Screw jack | Takes up to 24 after 1.5s | A cut before engagement misses it. On the shared rail it can take B’s right share at arrival and C at its cut. |
 | Ramp | 36°, 54°, 70° give 2×, 3×, 4× impact in 1.6, 1.1, 0.8s | For a 176-pixel fall from x=70, rounded runs are 242, 128, 64. The sled center must finish within 24 of x=198 or 312. |
 | Cart | Near or Far converts the fall to a roll over 128 or 242 pixels | 1.4s total, half descending and half rolling. Near hits at 2×, Far at 3×. No winch. |
-| Wedge | Lock raises B’s stop by 12 pixels and sends 3 each way. Split opens the hinge, shifts the deck 32 pixels and sends all 6 right. | Lock depends on both supports. Split concentrates the force on one. |
+| Wedge | Split raises B’s stop by 12 pixels and sends 3 each way. Lock right opens the hinge, shifts the deck 32 pixels and sends all 6 right. | Split depends on both supports. Lock right concentrates the force on one. |
 
 The guided press uses **line = weight ÷ n**, **output = line × r**, **drop = stroke × n × r**, **speed = drop ÷ duration**. Missing ratios default to 1. At least one machine must connect the press. These are game rules, including the damped return and discrete impact factors. The lever uses sliding end connections so its pivot stays fixed while the deck remains level.
 
-## What works and why
-
-1. **Lever.** 1:1 sends 4 to an 8-limit post at 1 unit/s. 2:1 holds at 8 but launches at 4 units/s. 3:1 travels at 2 units/s but sends 12. Bracing B makes that last option safe.
-2. **Pulley.** Two ropes give 12 ÷ 2 = 6 and 6 units of travel. Three give 4 but need 9 units. The hay interrupts the stroke at 8.
-3. **Compound.** The incoming line can take 6, and the brake requires at least 8. Two ropes and 2:1 give 12 output and 2 travel. Three ropes and 2:1 give 8 and 3. Both stop short of 4. An early test exposed a shortcut through bracing the input. The 6 rating now belongs to the line itself.
-4. **Timing.** Delay A moves 0.75s to 1.75s, after the 1.5s jack. Alternatively, Sever D removes 12 and Brace B raises 5 to 10, enough for the remaining 6. Bracing both A and B saves 0/5.
-5. **Geometry.** Ramp 36° plus Brace F holds at 6 × 2 + 2 = 14. Ramp 54° plus Cushion N lands 6 on an 8-limit dock. Near cart works with either Cushion N or Brace N. A cushion on the far dock still leaves 6 + 2 above 7.
-6. **Shared rail.** A, B and C carry 6, 6 and 9. M allows 9 and N allows 4. With Lock and three ropes, M carries 6 + 3 = 9. N takes 3 ÷ 3 at 1.55s, then (3 + 9) ÷ 3 = 4 at 3.3s. Other wins are three ropes with Brace M, or Jack with Lock, Split or Brace M. The jack engages just 0.05s before B lands.
-
-## Previous Level 2 regression
-
-The archived timing puzzle lost its original solution under the new rule. **Brace A + Brace B and Delay A + Brace B both save 0/5.** B gets cut at 1.0s even when braced. Delay A plus the left counterweight also fails at the old A limit of 8 because the starting load is 2 + 6 + 3 = 11.
-
-I tested a corrected fixture with A rated 11. Delay A plus the left counterweight saves 5/5. The cargo leaves at 1.25s, balancing both sides at 5 before A fires at 1.5s. The weight alone and double Brace both save 0/5. This fixture lives under tests/legacy. I retired the old set from play and used Level 4 for the new timing test.
-
-## Determinism and visual checks
+The seesaw offers only even and long arms. Its post limit is 12, above both outputs, leaving launch as the only constraint. On the brake the cable can carry 6 and the brake accepts 8 through 12. The two working combinations deliver 12 or 8. On the switchback, Near cart with either Cushion N or Brace N completes the list of wins. On the rail, Split with Triple lines sends 6 + 3 to M and (3 + 9) ÷ 3 to N. Both are exactly at capacity. A turned jack finishes rising just 0.05s before the right share arrives.
 
 The model advances in 1/120s ticks. Firing order uses integer times, then Sever priority and stable part IDs. No gameplay random numbers, wall-clock deadlines or pointer coordinates enter the solver. Motion uses fixed endpoints and integer durations. Rapier 2D deterministic compat 0.21.0 runs with gravity 18 and six solver iterations. Guided decks and attached riders follow the calculated motion. Failed decks and loose riders become dynamic. Phaser renders those bodies. A first-charge beat, fast-forward and skip change how many ticks are processed per frame.
 
-The replay suite compared **236,532 ticks** across all 380 plans against reversed edit order and against Firefox 162, WebKit 27.2 and Chromium 158. It compares body positions, rotation, velocities, failure and shell states, post loads and breaks, firing ticks and result flags. The verifier independently checks supported riders and final winning deck coordinates, including the projected dock, notch travel and wedge offset. Browser checks cover 18 plans with touch in WebKit and mouse in Firefox, changing a setting, timeline order, retry, results and clearing. Chromium pinch testing returned from 5× to 1×. These checks used one host. They do not certify every physical phone.
+The replay suite matched **221,328 ticks** across all 357 plans in reversed edit order and in Firefox 162, WebKit 27.2 and Chromium 158 against Node on one host. It compared body states, charge ticks, loads, breakage and rider outcomes. The verifier checks the frozen forecast against the live run and verifies the final positions of rescued riders and decks.
 
-Run `npm run verify` for the exhaustive tables and archived regression. See [README](README.md) for browser replay commands.
+Browser tests exercised 22 plans each with touch in WebKit and mouse in Firefox, including undo, retry, speed controls, the last Next button and completion marks after reload. A Chromium rendering sweep drew 5,285 sampled frames across every plan. A scripted 320 × 568 touch run cleared all levels with the clock, fuse times and Details hidden. It used the named controls and left the jack cost visible. Pinch recovery returned from 5× to 1×. These checks cover the software on one host. They cannot establish what a first-time player understands or certify every physical phone.
+
+See [README](README.md) to reproduce the checks.

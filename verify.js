@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { levels, cases, parts, options } from "./levels.js";
-import { ready, simulation } from "./sim.js";
+import { ready, simulation, preview } from "./sim.js";
 import "./tests/legacy/check.js";
 await ready;
 let universal,
@@ -22,6 +22,20 @@ for (const [i, l] of levels.entries()) {
     seen.add(key);
     const s = simulation(l, plan);
     while (!s.step()) {}
+    const forecast = preview(l, plan).forecast;
+    for (const [id, post] of Object.entries(s.posts))
+      assert.deepEqual(forecast.posts[id], post);
+    for (const d of s.decks) {
+      const row = forecast.rows[d.i];
+      assert.equal(row.fail, d.fail != null);
+      assert.equal(row.launch, !!d.launched);
+      if (row.stop && !row.fail) {
+        near(row.stop.x, d.x);
+        near(row.stop.y, d.y);
+      }
+      for (const p of s.pips.filter((p) => p.row === d.i))
+        assert.equal(!!p.cracked, row.fail || row.launch, key);
+    }
     const n = s.pips.filter((p) => p.saved).length;
     count = s.pips.length;
     totals[plan.length]++;
@@ -73,7 +87,17 @@ for (const [i, l] of levels.entries()) {
       assert.equal(s.posts.B.load, 8);
       assert(s.events.some((e) => e.msg.includes("launched")));
     }
-    if (i === 0 && key === "Lever L 3") assert(s.posts.B.broken != null);
+    if (
+      i === 5 &&
+      plan.includes("Jack J") &&
+      plan.some((a) => a.startsWith("Brace "))
+    ) {
+      assert(n < count);
+      console.log("Jack + brace", key, n);
+    }
+    if (i === 5 && n === count)
+      assert(plan.some((a) => a.startsWith("Wedge ")));
+    if (i === 5) assert(!plan.includes("Brace M"));
     if (i === 3 && key === "Brace A+Brace B") assert.equal(n, 0);
     s.world.free();
   }

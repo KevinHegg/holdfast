@@ -6,19 +6,23 @@ const examples = [
   [2, ["Lever L 2", "Pulley P 3"], 4],
   [3, ["Delay A", "Jack J"], 5],
   [4, ["Ramp R 54", "Cushion N"], 4],
-  [5, ["Pulley P 3", "Wedge W Lock"], 6],
-  [5, ["Wedge W Split", "Jack J"], 6],
+  [5, ["Pulley P 3", "Wedge W Split"], 6],
+  [5, ["Wedge W Lock", "Jack J"], 6],
   [3, ["Brace A", "Brace B"], 0],
   [0, ["Lever L 2"], 0],
   [4, ["Cart R Near", "Brace N"], 4],
   [4, ["Ramp R 36", "Brace F"], 4],
   [5, [], 0],
-  [0, ["Lever L 3", "Brace B"], 4],
+  [5, ["Jack J", "Brace N"], 2],
   [1, ["Pulley P 3"], 0],
   [3, ["Sever D", "Brace B"], 5],
   [5, ["Delay A", "Sever N"], 0],
   [4, ["Ramp R 70"], 1],
   [2, ["Pulley P 2", "Lever L 2"], 4],
+  [3, ["Jack J"], 0],
+  [2, ["Lever L 2"], 0],
+  [2, ["Pulley P 2"], 0],
+  [5, ["Wedge W Split", "Jack J"], 6],
 ];
 for (const engine of [webkit, firefox]) {
   const mobile = engine === webkit;
@@ -35,7 +39,10 @@ for (const engine of [webkit, firefox]) {
     });
     p.setDefaultTimeout(5000);
     const errors = [];
-    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("pageerror", (e) => {
+      console.error(e.message);
+      errors.push(e.message);
+    });
     await p.goto(new URL("./dist/index.html", import.meta.url).href);
     await p.waitForSelector("#scene canvas");
     const click = (sel) => (mobile ? p.tap(sel) : p.click(sel));
@@ -82,7 +89,13 @@ for (const engine of [webkit, firefox]) {
       else await click("#skip");
       await p.waitForSelector("#inspect", { timeout: 9000 });
       assert.equal(parseInt(await p.textContent("article h2")), score);
-      if (j === 5) await shot("score");
+      if (j === 5) {
+        await shot("score");
+        await click("#next");
+        assert.match(await p.textContent('[data-level="5"]'), /✓/);
+        await click("#back");
+        await click("#results");
+      }
       await click("#inspect");
       await shot(j + "end");
       await click("#results");
@@ -93,11 +106,20 @@ for (const engine of [webkit, firefox]) {
     }
     await click("#reset");
     assert.equal(await p.locator("#edits button").count(), 0);
+    await click("#levels");
+    await click('[data-level="2"]');
     await click('[data-pin="L"]');
     await click('[data-move="Lever L 2"]');
     await click('[data-id="L"]');
     await click('[data-move="Lever L 3"]');
     assert.equal(await p.locator("#edits button").count(), 1);
+    await click("#numbers");
+    assert.match(await p.textContent("article"), /PART INSPECTOR/);
+    await click("#back");
+    await p.reload();
+    await p.waitForSelector("#scene canvas");
+    await click("#levels");
+    assert.equal((await p.textContent("article")).match(/✓/g).length, 6);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
