@@ -52,7 +52,7 @@ export function diagram(l, plan) {
       Number(b.verb === "Sever") - Number(a.verb === "Sever") ||
       a.id.charCodeAt(0) - b.id.charCodeAt(0),
   );
-  const start = (id) => pins.find((p) => p.id === id)?.at;
+
   const post = (id, cap) =>
     (posts[id] = { id, limit: cap * (moves[id] === "Brace" ? 2 : 1), load: 0 });
   const n = +values.Pulley || 1,
@@ -89,7 +89,6 @@ export function diagram(l, plan) {
   } else if (l.type === "jack") {
     deck("A", 190, 159, 324, 5, 18);
     post("B", l.limit);
-    s.jack = values.Jack && start("A") >= 180;
   } else if (l.type === "ramp") {
     deck("A", 70, 150, 104, 3, 6);
     deck("F", 318, 340, 144, 1, 2);
@@ -113,7 +112,6 @@ export function diagram(l, plan) {
     post("M", 9);
     post("N", 4);
     s.shift = values.Wedge === "Split" ? 3 : values.Wedge === "Lock" ? 6 : 0;
-    s.jack = values.Jack && start("C") >= 180;
   }
   // The charged pins are sized for the initial static load. They have no
   // secondary load path. Increasing this capacity never changes the fuse.
@@ -125,6 +123,9 @@ export function diagram(l, plan) {
 export function simulation(l, plan = []) {
   const s = diagram(l, plan),
     { decks, pips, pins, posts, moves, values, n, r } = s;
+  if (values.Jack)
+    s.jack =
+      pins.find((p) => p.id === (l.type === "bridge" ? "C" : "A")).at >= 180;
   const world = new R.World({ x: 0, y: 18 });
   world.timestep = 1 / rate;
   world.numSolverIterations = 6;
@@ -135,6 +136,7 @@ export function simulation(l, plan = []) {
       b,
     );
   }
+  if (l.roof) box(fixed, 130, l.roof - 9, 240, 18);
   box(fixed, 200, 460, 460, 24);
   box(fixed, -10, 230, 20, 520);
   box(fixed, 410, 230, 20, 520);
@@ -231,11 +233,7 @@ export function simulation(l, plan = []) {
         drop(d);
         return;
       }
-      if (s.force < l.min) {
-        log("Below " + l.min + ". The brake slipped.");
-        drop(d);
-        return;
-      }
+
       run(
         d,
         x,
@@ -301,6 +299,18 @@ export function simulation(l, plan = []) {
     d.motion = null;
     if (m.kind === "press") {
       d.supports = l.min ? ["T", "B"] : ["B"];
+      if (s.force < l.min) {
+        posts.B.load = s.force;
+        log(
+          "The brake slipped. " +
+            fmt(s.force) +
+            " push is below " +
+            l.min +
+            ".",
+        );
+        drop(d);
+        return;
+      }
       const held = test("B", s.force);
       if (!held || s.travel >= s.clear) {
         log(
@@ -309,6 +319,18 @@ export function simulation(l, plan = []) {
             : "The hay stopped the stroke at " + fmt(s.clear) + ".",
         );
         drop(d);
+      } else if (l.roof) {
+        // The same throw on both settings. Shell damage requires actual contact.
+        d.collider.setSensor(false);
+        for (const p of pips) {
+          p.body.setBodyType(R.RigidBodyType.Dynamic, true);
+          p.body.setLinvel({ x: 0, y: -rebound(s) }, true);
+        }
+        log(
+          "The deck stopped. Rebound height " +
+            fmt((rebound(s) ** 2 * 40) / 36) +
+            " pixels.",
+        );
       } else if (s.speed > 3) {
         log(
           "B held. " + fmt(s.speed) + " units/s exceeded 3. Riders launched.",
@@ -439,17 +461,13 @@ export function simulation(l, plan = []) {
       if (d.motion) {
         const m = d.motion,
           u = Math.min(1, (s.tick - m.start + 1) / m.duration);
-        let h = u,
-          v = u;
-        if (m.kind === "cart") {
-          v = Math.min(1, u * 2);
-          h = Math.max(0, u * 2 - 1);
+        x = d.ox + (m.x - d.ox) * u;
+        y = d.oy + (m.y - d.oy) * u;
+        if (m.kind === "cart" || m.kind === "slide") {
+          const pos = sledPose(s, u);
+          x = pos.x;
+          y = pos.y;
         }
-        if (m.kind === "slide") {
-          h = v = u * u;
-        }
-        x = d.ox + (m.x - d.ox) * h;
-        y = d.oy + (m.y - d.oy) * v;
         if (u === 1) {
           // Pin the exact contact pose before switching to a dynamic body.
           d.body.setTranslation({ x: x / 40, y: y / 40 }, true);
@@ -481,6 +499,14 @@ export function simulation(l, plan = []) {
       if (q.row != null) {
         const v = q.body.linvel();
         q.speed = v.x * v.x + v.y * v.y;
+        if (l.roof && q.y <= l.roof + 16.5 && !q.cracked) {
+          if (!decks[0].launched)
+            log("The long arm launched the Pips into the roof.");
+          decks[0].launched = true;
+          q.cracked = true;
+          q.hit = s.tick;
+          q.cracks = 2;
+        }
         if (q.y >= 410 && !q.cracked) {
           q.cracks = 2;
           q.cracked = true;
@@ -500,42 +526,48 @@ export function simulation(l, plan = []) {
   }
   return Object.assign(s, { world, step });
 }
-// Predict loads by running the real contact logic up to the last transfer.
-// Do not infer failures from a second set of thresholds in the renderer.
-const predictions = new WeakMap();
-export function preview(level, plan) {
-  const board = diagram(level, plan);
-  let cache = predictions.get(level);
-  if (!cache) {
-    cache = new Map();
-    predictions.set(level, cache);
+
+// The drawing board has no world, collision flags, or conditional stops.
+// Trace nominal demand on the *intact* apparatus. Show jack and fallback
+// independently so that comparing their deadlines belongs to the player.
+export function rebound(s) {
+  return s.speed * 3.125;
+}
+export function preview(l, plan = []) {
+  const s = diagram(l, [...plan].sort()),
+    { posts: p, moves: v, values: k } = s;
+  if (l.type === "press" && (k.Lever || k.Pulley)) {
+    if (p.T) p.T.load = s.line;
+    p.B.load = s.force;
+  } else if (l.type === "jack") {
+    p.B.load = v.D === "Sever" ? 6 : 18;
+  } else if (l.type === "bridge") {
+    p.M.load = 12 - s.shift;
+    p.N.load = (9 + s.shift) / s.n;
+  } else if (s.route?.dock) {
+    const id = s.route.dock;
+    p[id].load += l.weight * (v[id] === "Cushion" ? 1 : s.route.mult);
   }
-  const key = plan.slice().sort().join("|");
-  if (!cache.has(key)) {
-    const probe = simulation(level, plan);
-    try {
-      while (!probe.step()) {
-        if (
-          probe.tick > probe.pins.at(-1).at &&
-          probe.decks.every((d) => d.fail != null || !d.motion)
-        )
-          break;
-      }
-      const { posts, decks, jackLoad } = probe;
-      cache.set(key, {
-        posts,
-        jackLoad,
-        rows: decks.map((d) => ({
-          fail: d.fail != null,
-          launch: !!d.launched,
-          stop: d.destination,
-          supports: d.supports || [],
-        })),
-      });
-    } finally {
-      probe.world.free();
-    }
-  }
-  board.forecast = cache.get(key);
-  return board;
+  return s;
+}
+
+// Draw and run the same stroke. A cushion spends the last part of the
+// slide (or the final wheel approach) compressing against the load.
+export function sledPose(s, u) {
+  const r = s.route,
+    cart = !!s.values.Cart;
+  const soft = r.dock && s.moves[r.dock] === "Cushion";
+  const squeeze = soft ? Math.max(0, (u - 0.8) / 0.2) : 0;
+  const last = 1 - (1 - squeeze) ** 2;
+  const stop = Math.sqrt(155 / 176);
+  const slide = soft
+    ? u <= 0.8
+      ? (stop * u) / 0.8
+      : stop + (1 - stop) * last
+    : u;
+  const h = cart
+    ? Math.max(0, 2 * (soft && u > 0.8 ? 0.8 + 0.2 * last : u) - 1)
+    : slide * slide;
+  const v = cart ? Math.min(1, 2 * u) : slide * slide;
+  return { x: 70 + (r.x - 70) * h, y: 150 + 176 * v, pad: 24 - 21 * last };
 }

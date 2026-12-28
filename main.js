@@ -1,3 +1,4 @@
+import { cause, stars } from "./feedback.js";
 import Phaser from "phaser";
 import "@fontsource/fredoka/latin-600.css";
 import "@fontsource/nunito/latin-700.css";
@@ -26,8 +27,8 @@ function resize() {
     1 / zoom +
     ")";
   fit.style.left = fit.style.top = "0";
-  const innerWidth = fitted ? viewport.width : window.innerWidth;
-  const innerHeight = fitted ? viewport.height : window.innerHeight;
+  const innerWidth = fitted ? viewport.width : document.documentElement.clientWidth;
+  const innerHeight = fitted ? viewport.height : document.documentElement.clientHeight;
   const scale = Math.min(innerWidth / 400, innerHeight / 760);
   const spare = Math.max(0, Math.min(88, innerHeight / scale - 760));
   main.style.setProperty("--extra", spare + "px");
@@ -71,12 +72,36 @@ let index = 0,
   audio,
   focusId;
 const byTarget = (id) => plan.find((a) => a.split(" ")[1] === id);
-const storageKey = "holdfast.six.visual";
-let marks = 0;
-try {
-  marks = Number(localStorage.getItem(storageKey)) || 0;
-} catch {}
-function reset(i = index, initial = []) {
+const storageKey = "holdfast.prediction.v1";
+const blank = () => ({
+  changes: 0,
+  fires: 0,
+  best: 0,
+  finished: false,
+  plan: [],
+});
+const runs = levels.map((_, i) => {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey + "." + i)) || blank();
+  } catch {
+    return blank();
+  }
+});
+let run;
+function storeRun() {
+  run.plan = [...plan];
+  try {
+    localStorage.setItem(storageKey + "." + index, JSON.stringify(run));
+  } catch {}
+}
+function reset(i = index, initial) {
+  run = runs[i];
+  if (initial === undefined) {
+    if (run.finished) {
+      run = runs[i] = { ...blank(), best: run.best };
+    }
+    initial = [...run.plan];
+  }
   sim?.world.free();
   index = i;
   level = levels[i];
@@ -101,7 +126,7 @@ function timeline() {
       id: "J",
       at: 180,
       verb: "Jack",
-      fired: s.tick >= 180 ? 180 : null,
+      fired: s.world && s.tick >= 180 ? 180 : null,
     });
   order.sort((a, b) => a.at - b.at);
   $("#timeline").innerHTML = order
@@ -158,7 +183,7 @@ const shortName = (a) =>
     "Cart R Far": "Far cart",
     "Wedge W Lock": "Lock right",
     "Wedge W Split": "Split",
-    "Jack J": "Turn jack (1 change)",
+    "Jack J": "Turn jack — 1 change",
   })[a] || label(a);
 function ui() {
   $("#story").textContent = level.note;
@@ -170,17 +195,19 @@ function ui() {
     $("#hint").textContent = done
       ? "Retry keeps your changes."
       : "Watch the load move.";
-    if (done && sim.pips.every((p) => p.saved)) {
-      marks |= 1 << index;
-      try {
-        localStorage.setItem(storageKey, String(marks));
-      } catch {}
+    if (done) {
+      const earned = stars(sim, run);
+      run.finished = earned > 0;
+      run.best = Math.max(earned, run.best);
+      storeRun();
     }
     return;
   }
   const list = parts(level);
   const p = list.find((a) => a.id === focusId);
   board = preview(level, plan);
+  $("#time").textContent = "Plan changes · " + run.changes;
+  storeRun();
 
   timeline();
   $("#targets").innerHTML = list
@@ -226,47 +253,58 @@ function ui() {
   const full = p && !byTarget(p.id) && plan.length === 2;
   $("#hint").innerHTML = p
     ? '<button id="all">‹ Parts</button><b>' +
-      (p.id === "M" ? "Rail slides · no brace" : p.name) +
+      (p.id === "R"
+        ? "Route · choose one"
+        : level.type === "ramp" && board.moves[p.id] === "Cushion"
+          ? "Pad softens impact"
+          : level.type === "ramp" && board.moves[p.id] === "Brace"
+            ? "Straps stiffen wood"
+            : p.id === "M"
+              ? "Rail slides · no brace"
+              : p.name) +
       '</b><button id="numbers">Details</button>'
-    : '<span class="legend"><em></em> Pulsing red means trouble</span><b>Tap a part</b>';
+    : '<span class="legend"><em></em> Thick trails carry more</span><b>Tap a part</b>';
   $("#verbs").className =
     (!p && list.length > 4 ? "many " : "") + (p ? "choices" : "");
-  $("#verbs").innerHTML = full
-    ? "<span>Tap a teal change below to free a space.</span>"
-    : p
-      ? options(p)
-          .map((a) => {
-            const on = plan.includes(a);
-            return (
-              '<button aria-pressed="' +
-              on +
-              '" class="' +
-              (on ? "active" : "") +
-              '" data-move="' +
-              a +
-              '">' +
-              symbol(a) +
-              "<span>" +
-              (a === "Jack J" && on ? "Stop jack · undo" : shortName(a)) +
-              "</span></button>"
-            );
-          })
-          .join("")
-      : list
-          .map(
-            (q) =>
-              '<button data-pin="' +
-              q.id +
-              '" class="' +
-              (byTarget(q.id) ? "active" : "") +
-              '">' +
-              symbol(partIcon(q)) +
-              "<span>" +
-              q.name +
-              "</span></button>",
-          )
-          .join("");
-  $("#edits").innerHTML = [0, 1]
+  $("#verbs").innerHTML =
+    p && !p.tools.length
+      ? "<span>Fixed part · See Details for its role.</span>"
+      : full
+        ? "<span>Tap a teal change below to free a space.</span>"
+        : p
+          ? options(p)
+              .map((a) => {
+                const on = plan.includes(a);
+                return (
+                  '<button aria-pressed="' +
+                  on +
+                  '" class="' +
+                  (on ? "active" : "") +
+                  '" data-move="' +
+                  a +
+                  '">' +
+                  symbol(a) +
+                  "<span>" +
+                  (a === "Jack J" && on ? "Stop jack · undo" : shortName(a)) +
+                  "</span></button>"
+                );
+              })
+              .join("")
+          : list
+              .map(
+                (q) =>
+                  '<button data-pin="' +
+                  q.id +
+                  '" class="' +
+                  (byTarget(q.id) ? "active" : "") +
+                  '">' +
+                  symbol(partIcon(q)) +
+                  "<span>" +
+                  q.name +
+                  "</span></button>",
+              )
+              .join("");
+  $("#edits").innerHTML = (level.budget === 1 ? [0] : [0, 1])
     .map((i) =>
       plan[i]
         ? '<button aria-label="Remove ' +
@@ -283,6 +321,10 @@ function ui() {
 function details(p, s) {
   const l = s.l,
     id = p.id;
+  if (l.roof && id === "A")
+    return "The charge cuts the post under the deck. Only the lever can be changed here.";
+  if (l.roof && id === "L")
+    return "The stop throws the riders upward. The loop traces their rebound. Their shells crack on contact with the roof. The even stroke takes 1s and the long stroke takes 0.5s.";
   if (id === "L")
     return (
       "The left arm carries the Pips. Force and drop multiply by the notch. " +
@@ -373,10 +415,12 @@ function stats(a, s) {
   if (k === "Lever" || k === "Pulley") {
     if (l.type === "bridge")
       return (
-        (s.jack ? "Jack takes C" : fmt((9 + s.shift) / s.n) + " on N") +
-        (s.jack
-          ? " · bypasses rope"
-          : " · C drops " + 3 * s.n + " in " + fmt(s.n * 0.4) + "s")
+        fmt((9 + s.shift) / s.n) +
+        " on N before jack · C drops " +
+        3 * s.n +
+        " in " +
+        fmt(s.n * 0.4) +
+        "s"
       );
     return (
       (l.min ? fmt(s.line) + " in · " : "") +
@@ -404,13 +448,7 @@ function stats(a, s) {
     );
   if (k === "Jack") return "Ready 1.5s · limit 24";
   if (k === "Wedge")
-    return (
-      "M +" +
-      (6 - s.shift) +
-      (s.jack ? " · J +" : " · N +") +
-      s.shift +
-      " from B"
-    );
+    return "M +" + (6 - s.shift) + " · right +" + s.shift + " from B";
   if (k === "Brace")
     return (
       "Limit " + (s.posts[id]?.limit || s.caps[id]) + " · charges still cut"
@@ -434,7 +472,7 @@ function inspect() {
   const p = parts(level).find((q) => q.id === focusId),
     rest = plan.filter((a) => a !== byTarget(p.id));
   panel.hidden = false;
-  const reading = board.forecast.posts[p.id];
+  const reading = board.posts[p.id];
   article.innerHTML =
     "<small>PART INSPECTOR</small><h2>" +
     p.name +
@@ -442,7 +480,7 @@ function inspect() {
     details(p, board) +
     "</p>" +
     (reading
-      ? "<p>Projected load " +
+      ? "<p>Demand on intact path " +
         fmt(reading.load) +
         " / " +
         reading.limit +
@@ -471,9 +509,11 @@ main.addEventListener("click", (e) => {
   if (!b || !panel.hidden || sim) return;
   const { pin, id, undo, move } = b.dataset;
   if (undo != null) {
+    run.changes++;
     plan = plan.filter((_, i) => i !== +undo);
     focusId = null;
   } else if (move) {
+    run.changes++;
     const rest = plan.filter((a) => a !== byTarget(focusId));
     plan = plan.includes(move) ? rest : [...rest, move];
   } else if (pin || id) focusId = pin || id;
@@ -506,7 +546,10 @@ function snip(party = false) {
   o.start();
   o.stop(t + 0.21);
 }
-$("#reset").onclick = () => reset();
+$("#reset").onclick = () => {
+  if (plan.length) run.changes += plan.length;
+  reset(index, []);
+};
 $("#levels").onclick = () => {
   panel.hidden = true;
   article.innerHTML =
@@ -522,7 +565,7 @@ $("#levels").onclick = () => {
           (i + 1) +
           "　" +
           l.name +
-          (marks & (1 << i) ? "  ✓" : "") +
+          (runs[i].best ? "　" + "★".repeat(runs[i].best) : "") +
           "</button>",
       )
       .join("") +
@@ -540,7 +583,8 @@ $("#release").onclick = () => {
     audio.resume().catch(() => {});
   } catch {}
   sim = simulation(level, plan);
-  sim.incoming = board.forecast;
+  run.fires++;
+  storeRun();
   ui();
 };
 $("#speed").onclick = () => {
@@ -554,7 +598,7 @@ $("#results").onclick = () => result();
 $("#help").onclick = () => {
   panel.hidden = false;
   article.innerHTML =
-    '<small>RESCUE THE PIPS</small><h2>Follow the glow</h2><p>Time waits for you. Tap a part or its picture. Choose a change and watch the dashed preview. Tap another setting to compare, or tap a teal chip to undo.</p><p><b>Thicker trails carry more weight.</b> Amber wood bends but holds. A red pulse and a split mark warn of failure. Look for the outline of the deck above the hay.</p><p>Rings around charges empty as the fuse burns. Delay buys time. A grey jack stays put until you turn it. A brace helps with weight but a charge still cuts.</p><p>Press Fire when you are ready. Retry keeps the plan. Look under Details for exact measurements.</p><button class="primary">Back to plan</button>';
+    '<small>RESCUE THE PIPS</small><h2>Read the rig</h2><p>Charges cut their posts in fuse order. Keep the shells clear of the hay and the roof.</p><p>Dashed lines show travel with the rig intact. Gold trails show pull. Thicker trails carry more. Wood bends under load. A brace stiffens a post. A cushion softens a hit but leaves the resting weight. Dock arrows count riders.</p><p>Tap a part and choose a setting. A grey jack is idle. Compare its rise with the fuse. On the shared rail, B’s bar includes the fall after the cut. Details gives the measurements.</p><p>Changes are unlimited. Adding, replacing or removing a setting counts once. Retry keeps the plan and counts.</p><p>★ Save everyone. Add a star for the first firing and a star for using at most one change beyond the available slots. Replay a cleared level from Levels to start fresh.</p><button class="primary">Back to plan</button>';
   $("article button").onclick = () => (panel.hidden = true);
 };
 function result() {
@@ -563,20 +607,40 @@ function result() {
     " of " +
     sim.pips.length +
     " Pips saved";
+  const earned = stars(sim, run);
+  const stamp = "★".repeat(earned);
+  const record =
+    run.changes +
+    " plan change" +
+    (run.changes === 1 ? "" : "s") +
+    " · " +
+    run.fires +
+    " firing" +
+    (run.fires === 1 ? "" : "s");
   const line =
     "Holdfast · " +
     level.name +
     " · " +
     score +
     " " +
-    sim.pips.map((p) => (p.saved ? "🐣" : "💫")).join("");
+    sim.pips.map((p) => (p.saved ? "🐣" : "💫")).join("") +
+    " · " +
+    record +
+    " " +
+    stamp;
   panel.hidden = false;
   article.innerHTML =
     "<small>" +
     level.name.toUpperCase() +
     "</small><h2>" +
     score +
-    '</h2><div id="flock"></div><details><summary>What happened?</summary><div id="reason"></div></details><div id="shareline"></div><div class="pair"><button id="inspect">View board</button><button id="copy">Copy result</button></div><button id="retry">↻ Retry this plan</button><button class="primary" id="next">' +
+    '</h2><div id="record">' +
+    stamp +
+    " " +
+    record +
+    '</div><p id="cause">' +
+    cause(sim) +
+    '</p><div id="flock"></div><details><summary>Loads and timing</summary><div id="reason"></div></details><div id="shareline"></div><div class="pair"><button id="inspect">View board</button><button id="copy">Copy result</button></div><button id="retry">↻ Retry this plan</button><button class="primary" id="next">' +
     (index === levels.length - 1 ? "Next → Levels" : "Next level →") +
     "</button>";
   $("#reason").innerHTML = sim.events

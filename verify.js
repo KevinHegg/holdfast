@@ -22,19 +22,25 @@ for (const [i, l] of levels.entries()) {
     seen.add(key);
     const s = simulation(l, plan);
     while (!s.step()) {}
-    const forecast = preview(l, plan).forecast;
-    for (const [id, post] of Object.entries(s.posts))
-      assert.deepEqual(forecast.posts[id], post);
-    for (const d of s.decks) {
-      const row = forecast.rows[d.i];
-      assert.equal(row.fail, d.fail != null);
-      assert.equal(row.launch, !!d.launched);
-      if (row.stop && !row.fail) {
-        near(row.stop.x, d.x);
-        near(row.stop.y, d.y);
+    const frozen = preview(l, plan);
+    assert(
+      !/"(?:forecast|saved|cracked|fail|launched|broken|fired|hit|destination|world)":/.test(
+        JSON.stringify(frozen),
+      ),
+      key,
+    );
+    assert.deepEqual(frozen, preview(l, [...plan].reverse()));
+    for (const d of s.decks)
+      if (d.destination && d.fail == null) {
+        near(d.destination.x, d.x);
+        near(d.destination.y, d.y);
       }
-      for (const p of s.pips.filter((p) => p.row === d.i))
-        assert.equal(!!p.cracked, row.fail || row.launch, key);
+    if (l.roof && plan.length) {
+      assert.equal(
+        s.pips.filter((p) => p.cracked).length,
+        plan[0] === "Lever L 1" ? 0 : 4,
+      );
+      assert(s.pips.every((p) => p.y < s.decks[0].y));
     }
     const n = s.pips.filter((p) => p.saved).length;
     count = s.pips.length;
@@ -51,7 +57,8 @@ for (const [i, l] of levels.entries()) {
       if (p.saved) {
         const d = s.decks[p.row];
         assert.equal(d.fail, undefined);
-        near(p.y, d.y - 23);
+        if (!l.roof) near(p.y, d.y - 23);
+        else assert(Math.abs(p.y - d.y + 22) < 1);
         near(p.x, d.x + p.dx);
         assert(d.y < 420);
         for (const id of d.supports || [])
@@ -111,7 +118,8 @@ for (const [i, l] of levels.entries()) {
     widths.reduce((x, y) => x + y),
   );
   assert(empty * 3 <= count);
-  assert(full[2] >= 2);
+  if (l.budget === 1) assert(full[1] === 1 && !totals[2]);
+  else assert(full[2] >= 2);
   if (!l.tutorial) {
     assert(best < count);
     assert(full[2] / pairs < 0.1);

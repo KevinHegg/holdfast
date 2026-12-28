@@ -55,14 +55,15 @@ for (const engine of [webkit, firefox]) {
     await click("#help");
     await shot("help");
     await click("article button");
-    await click('[data-id="A"]');
-    await click('[data-move="Brace A"]');
-    await click('[data-id="A"]');
-    await click('[data-move="Brace A"]');
+    await click('[data-id="L"]');
+    await click('[data-move="Lever L 1"]');
+    await click('[data-id="L"]');
+    await click('[data-move="Lever L 1"]');
     assert.equal(await p.locator("#edits button").count(), 0);
     for (const [j, [i, plan, score]] of examples.entries()) {
       await click("#levels");
       await click('[data-level="' + i + '"]');
+      await click("#reset");
       if (j < 6) await shot(j + "empty");
       for (const a of plan) {
         await click('[data-id="' + a.split(" ")[1] + '"]');
@@ -92,7 +93,7 @@ for (const engine of [webkit, firefox]) {
       if (j === 5) {
         await shot("score");
         await click("#next");
-        assert.match(await p.textContent('[data-level="5"]'), /✓/);
+        assert.match(await p.textContent('[data-level="5"]'), /★/);
         await click("#back");
         await click("#results");
       }
@@ -108,6 +109,7 @@ for (const engine of [webkit, firefox]) {
     assert.equal(await p.locator("#edits button").count(), 0);
     await click("#levels");
     await click('[data-level="2"]');
+    await click("#reset");
     await click('[data-pin="L"]');
     await click('[data-move="Lever L 2"]');
     await click('[data-id="L"]');
@@ -119,7 +121,10 @@ for (const engine of [webkit, firefox]) {
     await p.reload();
     await p.waitForSelector("#scene canvas");
     await click("#levels");
-    assert.equal((await p.textContent("article")).match(/✓/g).length, 6);
+    assert.equal(
+      await p.locator("[data-level]").filter({ hasText: "★" }).count(),
+      6,
+    );
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

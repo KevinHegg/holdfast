@@ -6,6 +6,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 body {
+  position: relative;
+  width: 100%;
   margin: 0;
   display: grid;
   place-items: center;
@@ -643,8 +645,8 @@ article {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #d13037;
-  box-shadow: 0 0 0 4px #f9bfae;
+  background: #ffc44f;
+  border: 2px solid #855025;
 }
 #verbs {
   justify-content: center;
@@ -673,16 +675,6 @@ article {
 #verbs button.active {
   position: relative;
 }
-#verbs button.active:after {
-  content: "✓";
-  position: absolute;
-  right: 4px;
-  top: 2px;
-  font-size: 12px;
-}
-#verbs.many button.active:after {
-  content: none;
-}
 #verbs.many button {
   display: flex;
   align-items: center;
@@ -706,9 +698,9 @@ article {
   height: 38px;
 }
 #verbs.choices button[data-move="Jack J"]:not(.active) {
-  background: #c4f6df;
-  border-color: #489f8f;
-  box-shadow: 0 3px #338674;
+  background: #fff1c7;
+  border-color: #d3a355;
+  box-shadow: 0 3px #c89555;
   color: #104f53;
 }
 #edits > span {
@@ -753,4 +745,45 @@ summary {
 #hint:only-child,
 footer:has(#actions[hidden]) #hint {
   justify-content: center;
+}
+
+#record {
+  color: #885115;
+  font-size: 16px;
+}
+#cause {
+  font: 700 16px/1.32 Nunito;
+  margin: 10px 0;
+}
+#shareline {
+  display: none;
+}
+#time {
+  color: #534259;
+  background: #f2e4ce;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+#hint b {
+  font-size: 15px;
+}
+#verbs > span {
+  align-self: center;
+  font-size: 15px;
+}
+#verbs button.active {
+  background: #514971;
+  color: white;
+  box-shadow: 0 3px #302440;
+  border-color: #302440;
+}
+
+#verbs button.active {
+  background: #e4dff8;
+  color: #41385f;
+  border: 2px solid #514971;
+  box-shadow: 0 3px #514971;
+}
+#hint b {
+  font-size: 14px;
 }

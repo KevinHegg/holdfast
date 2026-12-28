@@ -4,6 +4,8 @@ export const levels = [
     name: "The little seesaw",
     type: "press",
     tutorial: true,
+    roof: 84,
+    budget: 1,
     weight: 4,
     limit: 12,
     min: 0,
@@ -11,7 +13,7 @@ export const levels = [
     unit: 44,
     tools: ["Lever"],
     time: 0.5,
-    note: "A long arm can toss the chicks into the sky.",
+    note: "The deck drops and the Pips rebound under a low roof.",
   },
   {
     name: "Out of rope",
@@ -24,7 +26,7 @@ export const levels = [
     unit: 30,
     tools: ["Pulley"],
     time: 0.6,
-    note: "More ropes soften the pull but let the deck fall farther.",
+    note: "The rope pays out above a bed of deep hay.",
   },
   {
     name: "Catch the brake",
@@ -36,7 +38,7 @@ export const levels = [
     unit: 60,
     tools: ["Lever", "Pulley"],
     time: 0.8,
-    note: "Lighten the pull, then push the brake into the green.",
+    note: "The cable is thin and the brake jaws are far apart.",
   },
   {
     name: "Beat the fuse",
@@ -44,21 +46,21 @@ export const levels = [
     weight: 18,
     time: 0.75,
     limit: 5,
-    note: "The jack must rise before the fuse burns out.",
+    note: "The charge cuts the post under a loaded deck.",
   },
   {
     name: "The switchback",
     type: "ramp",
     weight: 6,
     time: 0.6,
-    note: "A steep slide hits the dock hard.",
+    note: "The far dock already carries a passenger.",
   },
   {
     name: "The shared rail",
     type: "bridge",
     times: [0.5, 1.15, 2.1],
     weights: [6, 6, 9],
-    note: "The middle deck can share its weight with the right.",
+    note: "The left rail takes both the left and middle decks.",
   },
 ];
 export const ratioTimes = [0, 1, 0.5, 1.5];
@@ -97,8 +99,10 @@ export function parts(l) {
     if (l.tools.includes("Pulley"))
       add("P", "Pulley", 94, 90, 175, 67, "Pulley");
     post("B", 331, 340);
-    if (l.tutorial && l.tools.includes("Lever"))
+    if (l.tutorial && l.tools.includes("Lever")) {
       list.find((p) => p.id === "L").notches = [1, 2];
+      for (const p of list) if (p.id !== "L") p.tools = [];
+    }
   } else if (l.type === "jack") {
     pin("A", 63, 260);
     post("B", 322, 278);
@@ -120,10 +124,11 @@ export function parts(l) {
         "Sever",
       );
   } else {
-    for (let i = 0; i < 3; i++) pin("ABC"[i], 66 + i * 132, 212);
+    for (let i = 0; i < 3; i++)
+      pin("ABC"[i], i === 1 ? 154 : 68 + i * 132, i === 1 ? 179 : 240);
     add("P", "Pulley", 327, 90, 135, 68, "Pulley");
-    add("W", "Wedge", 178, 284, 127, 68, "Wedge");
-    add("J", "Screw jack", 322, 284, 123, 68, "Jack");
+    add("W", "Wedge", 198, 256, 119, 88, "Wedge");
+    add("J", "Screw jack", 329, 295, 120, 59, "Jack");
     add("M", "Rail M", 107, 370, 105, 72, "Sever");
     post("N", 300, 370);
   }
@@ -138,7 +143,7 @@ export function options(p) {
 }
 export function legal(l, a) {
   return (
-    a.length <= 2 &&
+    a.length <= (l.budget ?? 2) &&
     new Set(a.map((t) => t.split(" ")[1])).size === a.length &&
     a.every((t) => parts(l).flatMap(options).includes(t))
   );

@@ -29,7 +29,7 @@ try {
     ["Even arms"],
     ["Twin lines"],
     ["Pulley", "Triple lines", "@L", "Long arm"],
-    ["#crank", "Turn jack (1 change)", "@A", "Delay A"],
+    ["#crank", "Turn jack — 1 change", "@A", "Delay A"],
     ["Route", "Steep", "@N", "Cushion N"],
     ["Wedge", "Split", "@P", "Triple lines"],
   ];
@@ -44,7 +44,7 @@ try {
       } else if (action.startsWith("@"))
         await tap('[data-id="' + action.slice(1) + '"]');
       else await p.locator("#verbs").getByText(action, { exact: true }).tap();
-      if (action === "Turn jack (1 change)") await shot("turned");
+      if (action === "Turn jack — 1 change") await shot("turned");
       if (action === "#crank") await shot("idle");
     }
     await shot(i);
@@ -76,7 +76,10 @@ try {
     assert.equal(await p.locator("#flock").getByText("Cracked").count(), 0);
     await tap("#next");
   }
-  assert.equal((await p.textContent("article")).match(/✓/g).length, 6);
+  assert.equal(
+    await p.locator("[data-level]").filter({ hasText: "★★★" }).count(),
+    6,
+  );
   assert.deepEqual(errors, []);
   console.log(
     "All levels cleared using pictorial choices, no Details or fuse numbers, 320×568.",
