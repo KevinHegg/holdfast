@@ -408,199 +408,437 @@ function plank(x, y, w, heat, t) {
   if (h > 0.58) crack(6, 0, t, h);
   g.restore();
 }
+import { fmt } from "./sim.js";
+import { docks } from "./levels.js";
+const steel = "#667285",
+  iron = "#443844";
+function rod(x, y, u, v, c = steel, w = 7) {
+  line(x, y, u, v, iron, w + 3);
+  line(x, y, u, v, c, w);
+}
+function wheel(x, y, r, a = 0) {
+  at(x, y, a, () => {
+    oval(0, 0, r, r, gold, ink, 2);
+    for (let i = 0; i < 3; i++)
+      at(0, 0, (i * Math.PI) / 3, () => line(-r + 2, 0, r - 2, 0, wood, 2));
+    bolt(0, 0, r * 0.39);
+  });
+}
 function charge(s, p, t) {
-  const verb = p.verb;
-  let { x, y } = p;
-  if (p.cargo && s.fold && p.broken == null) {
-    const angle = s.decks[0].a;
-    x = 200 - 71 * Math.cos(angle) - 41 * Math.sin(angle);
-    y = 191 - 71 * Math.sin(angle) + 41 * Math.cos(angle);
-  }
+  const { x, y, verb, id } = p;
   if (p.fired != null) {
-    const dt = (s.tick - p.fired) / 46;
-    if (dt < 0.22) oval(x, y, 20, 20, "#ffef82");
-    puff(x, y, dt);
-  }
-  if (p.broken != null) {
-    if (p.reason === "overload") {
-      puff(x, y, (s.tick - p.broken) / 62);
-      tag(x, y, p.id + " snapped", "#924532", 12);
-    }
+    const u = (s.tick - p.fired) / 48;
+    if (u < 0.22) oval(x, y, 22, 22, "#ffef82");
+    puff(x, y, u);
     return;
   }
-  const edited = !!verb;
-  if (p.at != null && p.fired == null && verb !== "Sever") {
-    const edge = x <= 200 ? 10 : 390;
-    const wire = [x, y, x, y + 14, edge, y + 14, edge, 449];
+  if (verb !== "Sever") {
+    const edge = x <= 200 ? 8 : 392,
+      wire = [x, y, x, y + 11, edge, y + 11, edge, 449];
     path(wire, null, "#853c39", 3.6);
-    path(wire, null, "#f37760", 1.7);
+    path(wire, null, "#ff8467", 1.7);
     box(x - 15, y - 10, 30, 20, 4, red, "#70263a", 2);
     for (const dx of [-9, 9]) line(x + dx, y - 8, x + dx, y + 8, "#8f1d35", 3);
     oval(x, y, 4, 4, Math.sin(t * 8) > 0.1 ? "#fff6ae" : "#ff957b", wood, 1);
   }
-  const tx = p.cargo
-    ? Math.min(350, x + 52)
-    : s.hinge
-      ? x
-      : p.i === 3
-        ? x + 59
-        : x + 62;
-  const ty = p.cargo ? y : s.hinge ? y + 32 : y;
-  const label =
-    p.id +
-    (p.fired != null
-      ? " held"
-      : p.at == null
-        ? " · " + p.limit + " max"
-        : "  " + seconds(Math.max(0, p.at - s.tick)));
   tag(
-    tx,
-    ty,
-    label,
-    p.at != null && p.fired == null
-      ? verb === "Delay" || verb === "Sever"
-        ? aqua
-        : "#ad2e39"
-      : deep,
+    x,
+    verb === "Sever"
+      ? id === "D"
+        ? y + 31
+        : s.posts[id]
+          ? y + 26
+          : y
+      : y + 25,
+    (verb === "Sever"
+      ? "✂ "
+      : verb === "Delay"
+        ? "+ "
+        : verb === "Brace"
+          ? "Ⅱ "
+          : "") +
+      id +
+      "  " +
+      seconds(Math.max(0, p.at - s.tick)),
+    verb ? aqua : "#ad2e39",
     13,
   );
-  if (edited)
-    tag(
-      p.cargo ? x + 48 : s.hinge ? x - 2 : p.i === 3 ? x : 137,
-      p.cargo ? y + 27 : s.hinge ? y - 27 : p.i === 3 ? y + 32 : y,
-      { Brace: "Ⅱ Brace", Delay: "+1 s", Sever: "✂ Cut" }[verb],
-      aqua,
-      12,
-    );
 }
-function lever(s, t) {
-  const d = s.decks[0];
-  column(200, 192, 422, 31, 4, t);
-  for (const side of [-1, 1]) {
-    line(200, 371, 200 + side * 52, 415, wood, 12);
-    line(200, 371, 200 + side * 52, 415, "#d59558", 8);
+function card(x, y, w, rows) {
+  const h = 12 + rows.length * 21;
+  box(x - w / 2 + 1, y + 3, w, h, 12, "#4b354330");
+  box(x - w / 2, y, w, h, 12, "#fff9e9f7", "#c39260", 1.6);
+  rows.forEach((r, i) =>
+    text(x, y + 21 + i * 21, r, i ? ink : aqua, i ? 14 : 15),
+  );
+}
+function support(s, id, x, y, ty, load, t) {
+  const p = s.posts[id],
+    broken = p.broken != null,
+    braced = s.moves[id] === "Brace";
+  const force = s.world ? p.load : load;
+  column(x, broken ? 389 : y, 413, braced ? 36 : 24, (5 * force) / p.limit, t);
+  if (broken) puff(x, y + 13, (s.tick - p.broken) / 55);
+  else if (braced)
+    for (let h = y + 12; h < 400; h += 32) box(x - 22, h, 44, 9, 3, mint, aqua);
+  tag(
+    x,
+    ty,
+    (braced ? "Ⅱ " : "") + id + "  " + fmt(force) + " / " + p.limit,
+    broken ? "#a23f2d" : braced ? aqua : deep,
+    14,
+  );
+  if (broken)
+    tag(x, ty + 24, s.moves[id] === "Sever" ? "cut" : "snapped", "#a23f2d", 12);
+  return !broken;
+}
+function pulley(s, d, x, y, width) {
+  const on = s.values.Pulley;
+  const drop =
+    s.force < s.l.min
+      ? 0
+      : Math.max(
+          0,
+          Math.min(d.y - d.oy, (s.travel || s.n * 3) * (s.l.unit || 18)),
+        );
+  const end = d.oy + drop;
+  if (on) {
+    rod(x - width, y, x + width, y);
+    for (let j = 0; j < s.n; j++) {
+      const u = x + width * ((j * 2) / (s.n - 1) - 1);
+      rod(u, y, u, end, "#fcd581", 2);
+      wheel(u, y, 8, drop / 12);
+      bolt(u, end, 5);
+    }
   }
-  for (const p of s.pins)
-    if (p.side != null && p.broken == null) {
-      column(p.x, 195, 422, 23, (p.load / p.limit) * 5, t);
-      box(p.x - 22, 199, 44, 10, 3, "#dda461", wood, 2);
-      tag(p.x, 374, "max " + p.limit, p.verb === "Brace" ? aqua : wood, 13);
+  if (!s.world || on)
+    tag(x, y, on ? s.n + " ropes" : "＋ Pulley", on ? aqua : deep);
+}
+function screw(s, x, top, ty) {
+  const enabled = s.values.Jack,
+    miss =
+      enabled &&
+      !s.jack &&
+      s.pins.find((q) => q.id === (s.l.type === "jack" ? "A" : "C")).fired !=
+        null;
+  if (s.world && !enabled) return;
+  const h = miss ? 0 : enabled ? Math.min(1, s.tick / 180) : 0;
+  const y = 355 - (355 - top) * h;
+  if (enabled && !s.world) {
+    g.setLineDash([5, 6]);
+    box(x - 15, top, 30, 355 - top, 5, "#b8ffe533", aqua);
+    g.setLineDash([]);
+  }
+  rod(x, y, x, 391, "#95c3c2", 16);
+  for (let i = y + 10; i < 391; i += 10) line(x - 8, i, x + 8, i - 5, ink, 2);
+  box(x - 28, y - 6, 56, 12, 4, gold, ink);
+  box(x - 23, 374, 46, 33, 6, enabled ? aqua : steel, ink);
+  box(x - 32, 402, 64, 11, 3, steel, ink);
+  wheel(x, 386, 15, h * 19);
+  tag(
+    s.l.type === "bridge" ? 323 : x,
+    ty,
+    miss
+      ? "Missed"
+      : enabled
+        ? h === 1
+          ? "J " + (s.jackLoad || 0) + " / 24"
+          : "J " + seconds(180 - s.tick) + " · 24"
+        : "＋ Jack 1.5s",
+    enabled ? aqua : deep,
+    13,
+  );
+}
+function press(s, t) {
+  const { l, r, n, values: v, posts } = s,
+    d = s.decks[0],
+    on = v.Lever || v.Pulley;
+  const load =
+    on && s.line <= (posts.T?.limit ?? Infinity) && s.force >= l.min
+      ? s.force
+      : 0;
+  if (s.pins.find((q) => q.id === "A").fired == null)
+    column(69, 186, 412, 24, (5 * l.weight) / s.caps.A, t);
+  const intact = support(s, "B", 331, 208, 340, load, t);
+  const dy =
+    posts.T?.broken != null || s.force < l.min
+      ? 0
+      : Math.min(Math.max(0, d.y - d.oy), Math.min(s.clear, s.travel) * l.unit);
+  if (l.tools.includes("Pulley")) {
+    pulley(s, d, 102, 88, 70);
+    if (v.Pulley) {
+      rod(172, 88, 331, 88, gold, 2);
+      wheel(331, 88, 9, dy / 11);
+      if (intact) rod(331, 88, 331, 206, gold, 2);
+      box(324, 180 - (80 * dy) / (s.travel * l.unit), 14, 16, 3, aqua, ink);
     }
-  at(d.x, d.y, d.a, () => {
-    plank(0, 0, d.w, Math.max(...s.arms) / 8, t);
-    if (s.pins[2]?.broken == null && s.pins[2]) {
-      line(-71, 7, -71, 82, ink, 9);
-      line(-71, 7, -71, 82, "#b28051", 4);
-      iron(-71, 83);
-    }
-    for (const [i, name] of ["L", "R"].entries())
-      if (s.plan.includes("Counterweight " + name)) {
-        const x = i ? 143 : -143;
-        sack(x, -15);
-        sack(x, -26);
-        tag(x, -49, "+3", aqua, 13);
-      }
-  });
-  if (s.cargo)
-    iron(
-      s.cargo.translation().x * 40,
-      Math.min(426, s.cargo.translation().y * 40),
-    );
-  oval(200, 192, 16, 16, "#926138", wood);
-  oval(200, 192, 12, 12, gold, paper, 2);
-  path([193, 188, 200, 197, 207, 188], null, ink, 3);
-  if (!s.fold) {
-    tag(s.pins[2] ? 243 : 200, 226, "HINGE", wood, 11);
-    for (const i of [0, 1]) {
-      const x = i ? 282 : 118;
-      const extra = !i && s.arms[0] !== s.base[0];
-      tag(
-        x,
-        110,
-        (i ? "Right  " : "Left  ") +
-          (extra ? s.base[0] + " + 6 = " : "") +
-          s.arms[i],
-        deep,
-        16,
+  }
+  if (l.tools.includes("Lever")) {
+    const pivot = 102 + (229 * r) / (r + 1);
+    const angle = -Math.atan2(dy, pivot - 102);
+    const end = 192 - dy / r;
+    if (v.Lever) {
+      if (intact) rod(331, 208, 331, end);
+      rod(102, 192 + dy, 331, end, "#3fa994", 11);
+      at(pivot, 192, angle, () => {
+        for (let i = -4; i <= 4; i++) line(i * 12, -4, i * 12, 1, cream, 1.5);
+      });
+      column(pivot, 219, 413, 15, 1, t);
+      path(
+        [pivot - 19, 220, pivot, 184, pivot + 19, 220, pivot - 19, 220],
+        gold,
+        ink,
+        2,
       );
-      line(x, 126, x, 134, ink, 2);
-      path([x - 4, 131, x, 136, x + 4, 131], null, ink, 2);
-    }
-  }
-}
-function iron(x, y) {
-  box(x - 23, y - 17, 46, 34, 5, "#5b5360", deep, 2);
-  for (const dx of [-19, 15]) box(x + dx, y - 13, 4, 26, 1, gold);
-  text(x, y + 6, "6", paper, 19);
-}
-function tower(s, t) {
-  const { decks, pins, cushions } = s;
-  for (const x of [49, 351]) {
-    box(x - 4, 108, 8, 311, 3, "#a87e62", "#8d644c");
-    for (let y = 128; y < 408; y += 37) bolt(x, y);
-  }
-  for (const d of decks) {
-    const p = pins[d.i],
-      below = decks[d.i + 1];
-    if (p.broken == null && !d.falling && !d.on) {
-      column(200, d.y + 7, below?.y - 6 || 422, 22, (p.load / p.limit) * 5, t);
-      if (below) {
-        for (const dir of [-1, 1])
-          line(200, d.y + 58, 200 + dir * 39, d.y + 7, "#a27047", 6);
-        if (!s.lost)
-          tag(
-            202,
-            d.y + 78,
-            "limit " + p.limit,
-            p.verb === "Brace" ? aqua : wood,
-            12,
-          );
-      }
-    }
-    if (!s.lost && d.y < 449) {
-      plank(200, d.y, d.w, p.load / p.limit, t);
-      if (!s.world) tag(328, d.y - 25, "load " + d.load, deep, 12);
-      if (!d.i && pins[3].broken == null && !d.falling && !d.on)
-        box(56, d.y + 7, 157, 10, 3, "#c28247", wood, 1.5);
-    }
-    if (!below) continue;
-    const bag = cushions[d.i];
-    if (s.lost) continue;
-    if (!s.world) {
-      g.setLineDash([4, 4]);
-      box(
-        298,
-        below.y - 85,
-        89,
-        36,
-        12,
-        "#fffae9e8",
-        bag.set ? aqua : wood,
-        1.7,
-      );
+      wheel(pivot, 192, 10, angle);
+      bolt(102, 192 + dy, 6);
+      bolt(331, end, 6);
+    } else if (!s.world) {
+      g.setLineDash([6, 5]);
+      line(102, 194, 331, 194, ink, 2);
       g.setLineDash([]);
-      text(
-        342,
-        below.y - 62,
-        bag.set ? "✓ 1×" : d.i ? "Lower" : "Upper",
-        bag.set ? aqua : ink,
-        14,
-      );
     }
-    for (const x of [62, 338])
-      if (bag.set) {
-        const h =
-          bag.hit == null ? 12 : Math.max(3, 28 - (s.tick - bag.hit) * 0.6);
-        pad(x, below.y - 9, 29, h);
-      }
+    if (!s.world)
+      tag(
+        152,
+        210,
+        v.Lever ? r + ":1 lever" : "＋ Lever",
+        v.Lever ? aqua : deep,
+        13,
+      );
+  }
+  if (!s.world || (on && s.moves.B !== "Sever")) {
+    const rows = [l.weight + " load  ·  " + l.stroke + " stroke"];
+    if (l.min) rows.push("Line " + fmt(s.line) + " / 6  ·  B ≥ 8");
+    if (on)
+      rows.push(
+        l.weight + " ÷ " + n + " × " + r + " = " + fmt(s.force) + " force",
+        s.travel + " drop in " + fmt(s.duration) + "s",
+        fmt(s.speed) + " /s  ·  max 3",
+      );
+    else
+      rows.push(
+        l.tools.length === 2 ? "Line → brake" : "Connect to B",
+        l.tools.includes("Lever")
+          ? "Launch above 3 /s"
+          : "Anchor limit " + posts.B.limit,
+      );
+    if (!s.world) card(293, 56, 198, rows);
+    else
+      card(285, 245, 177, [
+        posts.T?.broken != null
+          ? "Line snapped"
+          : s.force < l.min
+            ? "Brake slipped"
+            : fmt(s.force) + " force · " + fmt(s.speed) + " /s",
+        posts.T?.broken != null
+          ? fmt(s.line) + " / 6"
+          : s.force < l.min
+            ? fmt(s.force) + " < " + l.min
+            : fmt(Math.min(s.travel, s.clear)) +
+              " drop in " +
+              fmt(s.duration * Math.min(1, s.clear / s.travel)) +
+              "s",
+      ]);
+  }
+  if (!s.world) {
+    const u = l.unit;
+    for (let k = 0; k < s.clear; k++) {
+      const y = 180 + k * u;
+      line(5, y, 14, y, ink);
+      if (k) text(23, y + 4, k, ink);
+    }
+    tag(155, 397, "Hay at " + fmt(s.clear), deep, 13);
+  }
+}
+function jackLevel(s, t) {
+  const d = s.decks[0];
+  if (s.pins.find((p) => p.id === "A").fired == null)
+    column(63, 166, 412, 28, (5 * d.load) / s.caps.A, t);
+  if (
+    support(
+      s,
+      "B",
+      322,
+      234,
+      278,
+      s.jack ? 0 : s.moves.D === "Sever" ? 6 : d.load,
+      t,
+    )
+  )
+    plank(322, 240, 68, 0.5, t);
+  screw(s, 210, 196, 315);
+  const y = s.released
+    ? Math.min(395, 213 + 360 * (s.tick / 120) ** 2)
+    : d.y + 54;
+  if (!s.released) rod(137, d.y, 137, y);
+  box(105, y - 18, 64, 36, 7, steel, iron);
+  text(137, y + 5, "D · 12", cream, 15);
+  if (!s.world && s.moves.D !== "Sever")
+    tag(135, 245, s.moves.D ? "Ⅱ Link" : "Cargo", s.moves.D ? aqua : deep, 13);
+  tag(
+    194,
+    79,
+    s.released
+      ? "6 load"
+      : s.moves.D === "Sever"
+        ? "18 − 12 = 6"
+        : "6 deck + 12 cargo",
+    deep,
+    15,
+  );
+  if (!s.world && !s.values.Jack) tag(212, 343, "24 max", deep, 13);
+}
+function switchback(s, t) {
+  const d = s.decks[0],
+    r = s.route;
+  if (s.pins.find((p) => p.id === "A").fired == null)
+    column(54, 155, 412, 22, (5 * s.l.weight) / s.caps.A, t);
+  for (const [id, q] of Object.entries(docks)) {
+    const x = q.x,
+      soft = s.moves[id] === "Cushion",
+      here = r?.dock === id;
+    const load = q.base + (here ? 6 * (soft ? 1 : r.mult) : 0);
+    if (support(s, id, x, 347, 377, load, t)) {
+      if (id === "N") plank(x, 340, 82, load / s.posts.N.limit, t);
+      if (soft)
+        pad(
+          x,
+          335,
+          74,
+          s.hit != null && here
+            ? 3
+            : here
+              ? Math.min(24, Math.max(3, 329 - d.y))
+              : 24,
+        );
+      for (let i = -20; i <= 20; i += 10)
+        line(x + i - 3, 345, x + i + 3, 335, ink, 3);
+      if (!s.world)
+        tag(
+          x,
+          355,
+          soft ? "Cushion" : id === "N" ? "Near +0" : "Far +2",
+          soft ? aqua : deep,
+          12,
+        );
+    }
+  }
+  if (r) {
+    const cart = s.values.Cart;
+    if (cart) rod(70, 166, 70, 338, steel, 4);
+    rod(70, cart ? 338 : 162, r.x, 338, aqua, 6);
+    if (cart && d.fail == null)
+      for (let dx of [-32, 32]) wheel(d.x + dx, d.y + 10, 9, d.x / 9);
+    if (!s.world) {
+      g.setLineDash([5, 4]);
+      box(r.x - 51, 282, 102, 48, 8, "#4aedce20", aqua, 2);
+      g.setLineDash([]);
+      tag(r.x, 273, (r.dock || "gap") + " · x " + r.x, aqua, 13);
+    }
+  }
+  card(282, 66, 200, [
+    "Sled 6 · drop 176",
+    r
+      ? (s.values.Cart ? "Cart " + s.values.Cart : r.angle + "° ramp") +
+        " · " +
+        r.mult +
+        "× hit"
+      : "Aim for the stripes",
+    r
+      ? "Run " + (r.x - 70) + " · " + r.duration + "s"
+      : "N at 198  ·  F at 312",
+  ]);
+  if (!s.world) tag(73, 177, r ? labelRoute(s) : "＋ Route", r ? aqua : deep);
+}
+function labelRoute(s) {
+  return s.values.Cart ? s.values.Cart + " cart" : s.route.angle + "° ramp";
+}
+function bridge(s, t) {
+  const [a, b, c] = s.decks;
+  const wedge = s.values.Wedge;
+  for (const p of s.pins)
+    if ("ABC".includes(p.id) && p.fired == null)
+      column(
+        p.x,
+        151,
+        322,
+        18,
+        (5 * s.decks.find((d) => d.id === p.id).load) / s.caps[p.id],
+        t,
+      );
+  const left = support(s, "M", 107, 320, 370, 12 - s.shift, t);
+  const right = support(
+    s,
+    "N",
+    300,
+    320,
+    370,
+    s.jack ? 0 : (9 + s.shift) / s.n,
+    t,
+  );
+  if (left) {
+    plank(114, 322, 189, (12 - s.shift) / s.posts.M.limit, t);
+    if (a.fail == null) rod(41, 321, 41, 216);
+    if (wedge !== "Split" && b.fail == null)
+      rod(171, 321, 171, wedge === "Lock" ? 204 : 216);
+  }
+  if (right) {
+    plank(
+      303,
+      322,
+      151,
+      (s.jack ? 0 : (9 + s.shift) / s.n) / s.posts.N.limit,
+      t,
+    );
+    if (!s.jack && c.fail == null) rod(366, 321, 366, 152 + 54 * s.n);
+  }
+  if (wedge && b.fail == null) {
+    const split = wedge === "Split",
+      y = split ? 218 : 206;
+    rod(247, s.jack ? 295 : 321, 247, y - 4, aqua);
+    rod(210, y - 2, 247, y - 2, aqua, 4);
+    if (s.jack) rod(247, 295, 358, 295, aqua);
+    at(211, y + 7, split ? Math.min(1, (b.y - 145) / 54) * 0.7 : 0, () => {
+      path([-34, 10, 36, -12, 36, 10, -34, 10], gold, ink, 2);
+      bolt(0, 0, 6);
+    });
+  }
+  if (!s.world || wedge)
+    tag(
+      168,
+      280,
+      wedge
+        ? wedge + " · M" + (6 - s.shift) + (s.jack ? " J" : " N") + s.shift
+        : "＋ Wedge",
+      wedge ? aqua : deep,
+      13,
+    );
+  if (!s.world || s.values.Jack) screw(s, 358, 190, 279);
+  pulley(s, c, 332, 73, 53);
+  if (!s.world) {
+    tag(68, 86, "A · 6");
+    tag(200, 86, "B · 6");
+    tag(332, 95, "C · 9", deep, 12);
+    if (s.values.Pulley)
+      tag(
+        281,
+        345,
+        s.jack ? "Jack bypass" : 3 * s.n + " drop · " + fmt(0.4 * s.n) + "s",
+        aqua,
+        12,
+      );
   }
 }
 export function paint(ctx, bg, s, t) {
   g = ctx;
   g.clearRect(0, 0, 400, 480);
   g.drawImage(bg, 0, 0, 400, 480);
-  if (s.hinge) lever(s, t);
-  else tower(s, t);
+  ({ press, jack: jackLevel, ramp: switchback, bridge })[s.l.type](s, t);
+  for (const d of s.decks) {
+    if (d.y > 460) continue;
+    plank(d.x, d.y, d.w, d.fail != null ? 1 : 0.55, t);
+  }
   for (const p of s.pins) charge(s, p, t);
   for (const [i, p] of s.pips.entries()) {
     const mood = p.saved

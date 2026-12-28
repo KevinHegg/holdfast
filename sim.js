@@ -1,313 +1,495 @@
 import R from "@dimforge/rapier2d-deterministic-compat";
-import { legal } from "./levels.js";
+import { parts, legal, ratioTimes, routes, docks } from "./levels.js";
 export const ready = R.init(),
   rate = 120;
-export const seconds = (t) => (t / rate).toFixed(2).replace(/0$/, "") + "s";
-export function diagram(level, plan) {
-  if (!legal(level, plan)) throw Error("Conflicting edits");
-  const edit = (id) => plan.find((a) => a.endsWith(" " + id))?.split(" ")[0];
-  const pins = level.members.map((m, i) => {
-    const verb = edit(m.id),
-      limit = m.cap * (verb === "Brace" ? 2 : 1);
-    return {
-      ...m,
-      i,
-      verb,
-      limit,
-      at:
-        verb === "Sever"
-          ? 0
-          : m.time == null
-            ? null
-            : Math.round((m.time + (verb === "Delay" ? 1 : 0)) * rate),
-    };
-  });
-  const queue = pins
-    .filter((p) => p.at != null)
-    .sort(
-      (a, b) =>
-        a.at - b.at ||
-        Number(b.verb === "Sever") - Number(a.verb === "Sever") ||
-        a.i - b.i,
-    );
-  const hinge = level.kind === "hinge";
-  const decks = (hinge ? [191] : level.rows).map((y, i) => ({
-    x: 200,
-    y,
-    start: y,
-    i,
-    a: 0,
-    load: level.loads?.[i],
-    w: hinge ? 346 : 308,
-  }));
-  const pips = [];
-  if (hinge) {
-    for (const [side, n] of level.riders.entries())
-      for (let i = 0; i < n; i++)
-        pips.push({
-          x: side * 151 + 125 + 35 * (i - (n - 1) / 2),
-          y: 168,
-          row: 0,
-        });
-  } else
-    for (const d of decks)
-      for (const dx of [-93, -52, 83])
-        pips.push({ x: 200 + dx, y: d.y - 23, row: d.i });
-  const base = level.arms?.map((v, i) => v + (edit(i ? "R" : "L") ? 3 : 0));
-  const arms = base?.slice();
-  if (pins[2]?.cargo) arms[0] += pins[2].cargo;
-  pins.forEach(
-    (p, i) =>
-      (p.load = hinge
-        ? p.cargo || arms[p.side]
-        : level.loads.slice(0, i === 3 ? 1 : i + 1).reduce((a, b) => a + b)),
+export const fmt = (x) => String(Math.round(x * 100) / 100);
+export const seconds = (t) => fmt(t / rate) + "s";
+const ticks = (s) => Math.round(rate * s);
+export function diagram(l, plan) {
+  if (!legal(l, plan)) throw Error("Invalid plan");
+  const moves = {},
+    values = {};
+  for (const a of plan) {
+    const [k, id, v] = a.split(" ");
+    moves[id] = k;
+    values[k] = v || true;
+  }
+  const pins = [],
+    decks = [],
+    pips = [],
+    posts = {};
+  function deck(id, x, y, w, count, load) {
+    const i = decks.length,
+      d = { id, x, y, w, ox: x, oy: y, i, count, load };
+    decks.push(d);
+    for (let j = 0; j < count; j++)
+      pips.push({
+        row: i,
+        dx: (j - (count - 1) / 2) * 34,
+        x: x + (j - (count - 1) / 2) * 34,
+        y: y - 23,
+      });
+  }
+  for (const p of parts(l)) {
+    const time = l.times
+      ? l.times["ABC".indexOf(p.id)]
+      : p.id === "A"
+        ? l.time
+        : null;
+    if (time != null || moves[p.id] === "Sever")
+      pins.push({
+        ...p,
+        verb: moves[p.id],
+        at:
+          moves[p.id] === "Sever"
+            ? 0
+            : ticks(time + (moves[p.id] === "Delay" ? 1 : 0)),
+      });
+  }
+  pins.sort(
+    (a, b) =>
+      a.at - b.at ||
+      Number(b.verb === "Sever") - Number(a.verb === "Sever") ||
+      a.id.charCodeAt(0) - b.id.charCodeAt(0),
   );
-  const cushions = ["U", "Z"].map((id) => ({ id, set: !!edit(id) }));
-  return {
-    level,
+  const start = (id) => pins.find((p) => p.id === id)?.at;
+  const post = (id, cap) =>
+    (posts[id] = { id, limit: cap * (moves[id] === "Brace" ? 2 : 1), load: 0 });
+  const n = +values.Pulley || 1,
+    r = +values.Lever || 1;
+  const s = {
+    l,
     plan,
-    hinge,
+    moves,
+    values,
     pins,
-    queue,
     decks,
     pips,
-    base,
-    arms,
-    cushions,
-    events: [],
+    posts,
+    n,
+    r,
     tick: 0,
+    events: [],
   };
+  s.caps = {};
+  if (l.type === "press") {
+    deck("A", 102, 180, 153, 4, l.weight);
+    post("B", l.limit);
+    if (l.min) post("T", 6);
+    const travel = l.stroke * n * r,
+      duration = n * (values.Lever ? ratioTimes[r] : 1.2);
+    Object.assign(s, {
+      travel,
+      duration,
+      speed: travel / duration,
+      line: l.weight / n,
+      force: (l.weight * r) / n,
+      clear: 240 / l.unit,
+    });
+  } else if (l.type === "jack") {
+    deck("A", 190, 159, 324, 5, 18);
+    post("B", l.limit);
+    s.jack = values.Jack && start("A") >= 180;
+  } else if (l.type === "ramp") {
+    deck("A", 70, 150, 104, 3, 6);
+    deck("F", 318, 340, 144, 1, 2);
+    pips.at(-1).dx = 53;
+    pips.at(-1).x = 371;
+    for (const [id, d] of Object.entries(docks)) post(id, d.cap);
+    posts.F.load = 2;
+    s.route =
+      routes.find((q) => q.angle === +values.Ramp) ||
+      (values.Cart
+        ? {
+            x: values.Cart === "Near" ? 198 : 312,
+            dock: values.Cart === "Near" ? "N" : "F",
+            mult: values.Cart === "Near" ? 2 : 3,
+            duration: 1.4,
+          }
+        : null);
+  } else {
+    for (let i = 0; i < 3; i++)
+      deck("ABC"[i], 68 + 132 * i, 145, 110, 2, l.weights[i]);
+    post("M", 9);
+    post("N", 4);
+    s.shift = values.Wedge === "Lock" ? 3 : values.Wedge === "Split" ? 6 : 0;
+    s.jack = values.Jack && start("C") >= 180;
+  }
+  // The charged pins are sized for the initial static load. They have no
+  // secondary load path. Increasing this capacity never changes the fuse.
+  for (const d of decks)
+    if (!posts[d.id]) s.caps[d.id] = d.load * (moves[d.id] === "Brace" ? 2 : 1);
+  if (l.type === "jack") s.caps.D = 12 * (moves.D === "Brace" ? 2 : 1);
+  return s;
 }
-export function simulation(level, plan = []) {
-  const s = diagram(level, plan),
-    { pins, queue, decks, pips, hinge, cushions, arms, events } = s;
-  const world = new R.World({ x: 0, y: 16 });
+export function simulation(l, plan = []) {
+  const s = diagram(l, plan),
+    { decks, pips, pins, posts, moves, values, n, r } = s;
+  const world = new R.World({ x: 0, y: 18 });
   world.timestep = 1 / rate;
   world.numSolverIterations = 6;
   const fixed = world.createRigidBody(R.RigidBodyDesc.fixed());
-  function rect(b, x, y, w, h, m = 0) {
+  function box(b, x, y, w, h) {
     return world.createCollider(
-      R.ColliderDesc.cuboid(w / 80, h / 80)
-        .setTranslation(x / 40, y / 40)
-        .setMass(m)
-        .setFriction(0.62),
+      R.ColliderDesc.cuboid(w / 80, h / 80).setTranslation(x / 40, y / 40),
       b,
     );
   }
-  rect(fixed, 200, 460, 440, 24);
-  rect(fixed, -10, 220, 20, 500);
-  rect(fixed, 410, 220, 20, 500);
-  function body(x, y) {
-    return world.createRigidBody(
-      R.RigidBodyDesc.dynamic()
-        .setTranslation(x / 40, y / 40)
+  box(fixed, 200, 460, 460, 24);
+  box(fixed, -10, 230, 20, 520);
+  box(fixed, 410, 230, 20, 520);
+  // Guided assemblies follow the calculated stroke. Released riders use Rapier gravity, walls and hay.
+  for (const q of [...decks, ...pips]) {
+    q.body = world.createRigidBody(
+      R.RigidBodyDesc.kinematicPositionBased()
+        .setTranslation(q.x / 40, q.y / 40)
         .setCcdEnabled(true),
     );
-  }
-  for (const d of decks) {
-    const b = (d.body = body(d.x, d.y));
-    d.collider = rect(
-      b,
-      0,
-      0,
-      d.w,
-      14,
-      d.load || level.arms[0] + level.arms[1],
-    );
-    if (hinge) {
-      if (pins[2]) d.hook = rect(b, -71, 81, 8, 8);
-      d.hook?.setSensor(true);
-      world.createImpulseJoint(
-        R.JointData.revolute({ x: 5, y: d.y / 40 }, { x: 0, y: 0 }),
-        fixed,
-        b,
-        true,
+    if (q.row != null)
+      q.collider = world.createCollider(
+        R.ColliderDesc.ball(0.4)
+          .setMass(0.21)
+          .setRestitution(0.3)
+          .setFriction(0.65),
+        q.body,
       );
-      for (const [i, key] of ["L", "R"].entries())
-        if (plan.includes("Counterweight " + key))
-          rect(b, i ? 145 : -145, 0, 16, 12, 3);
-      b.lockRotations(true, true);
-    } else {
-      b.lockRotations(true, true);
-      b.setEnabledTranslations(false, false, true);
+    else {
+      q.collider = box(q.body, 0, 0, q.w, 12);
+      q.collider.setSensor(true);
     }
   }
-  // Fixed insertion order and initial state. No random inputs.
-  for (const p of pips) {
-    const b = (p.body = body(p.x, p.y));
-    world.createCollider(
-      R.ColliderDesc.ball(0.4)
-        .setMass(0.21)
-        .setFriction(0.7)
-        .setRestitution(0.24),
-      b,
-    );
-    b.setAngularDamping(3);
-  }
+  let landing = false;
   function log(msg) {
-    events.push({ tick: s.tick, msg });
+    s.events.push({ tick: s.tick + Number(landing), msg });
   }
-  function breakPin(p, reason) {
+  function drop(d) {
+    if (d.fail != null) return;
+    d.fail = s.tick;
+    d.body.setBodyType(R.RigidBodyType.Dynamic, true);
+    d.body.setLinvel({ x: 0, y: 1 }, true);
+    for (const p of pips)
+      if (p.row === d.i) {
+        p.cracks = 2;
+        p.body.setBodyType(R.RigidBodyType.Dynamic, true);
+        p.body.setLinvel({ x: p.dx * 0.018, y: 1 }, true);
+      }
+  }
+  function breakPost(id) {
+    const p = posts[id];
     if (p.broken != null) return;
     p.broken = s.tick;
-    p.reason = reason;
-    if (p.cargo) {
-      arms[0] -= p.cargo;
-      pins[0].load = arms[0];
-      const at = decks[0].hook.translation();
-      const b = body(at.x * 40, at.y * 40);
-      rect(b, 0, 0, 39, 33, p.cargo).setSensor(true);
-      s.cargo = b;
-      log("C released 6. Left " + arms[0] + ", right " + arms[1] + ".");
-    } else if (!hinge) {
-      const d = decks[p.i === 3 ? 0 : p.i];
-      if (d.falling || d.on) return;
-      d.falling = true;
-      d.body.setEnabledTranslations(false, true, true);
-      if (reason === "overload") {
-        for (const pip of pips) if (pip.row === p.i) pip.cracked = true;
-      }
-    }
+    if (id === "F") drop(decks[1]);
+    for (const d of decks) if (d.supports?.includes(id)) drop(d);
   }
-  function hingeStep() {
-    const d = decks[0],
-      b = d.body;
-    if (!s.fold) {
-      for (const p of pins)
-        if (p.side != null && p.broken == null && p.load > p.limit) {
-          log(p.id + " overloaded at " + p.load + " / " + p.limit + ".");
-          breakPin(p, "overload");
+  function test(id, load) {
+    const p = posts[id];
+    if (p.broken != null) return false;
+    p.load = load;
+    if (load > p.limit) {
+      breakPost(id);
+      return false;
+    }
+    return true;
+  }
+  function run(d, x, y, seconds, kind) {
+    d.motion = { start: s.tick, x, y, duration: ticks(seconds), kind };
+  }
+  function activate(d) {
+    const { x, y } = d;
+    if (l.type === "press") {
+      if (!values.Pulley && !values.Lever) {
+        log("No connection to B. The deck fell.");
+        drop(d);
+        return;
+      }
+      if (posts.B.broken != null) {
+        log("B is gone. The machine has no support.");
+        drop(d);
+        return;
+      }
+      log(
+        l.weight +
+          " ÷ " +
+          n +
+          " × " +
+          r +
+          " = " +
+          fmt(s.force) +
+          " force. " +
+          l.stroke +
+          " × " +
+          n +
+          " × " +
+          r +
+          " = " +
+          s.travel +
+          " travel.",
+      );
+      if (l.min && !test("T", s.line)) {
+        log("The line snapped at " + fmt(s.line) + " / " + posts.T.limit + ".");
+        drop(d);
+        return;
+      }
+      if (s.force < l.min) {
+        log("Below " + l.min + ". The brake slipped.");
+        drop(d);
+        return;
+      }
+      run(
+        d,
+        x,
+        y + Math.min(s.travel, s.clear) * l.unit,
+        s.duration * Math.min(1, s.clear / s.travel),
+        "press",
+      );
+    } else if (l.type === "jack") {
+      const weight = s.released ? 6 : 18;
+      if (s.jack) {
+        d.supports = [];
+        s.jackLoad = weight;
+        log("Jack ready at 1.5s. It took " + weight + " / 24.");
+        run(d, x, 183, 0.35, "jack");
+      } else {
+        if (values.Jack) log("A fired before 1.5s. The jack missed.");
+        if (posts.B.broken != null) {
+          log("No reserve post under the deck.");
+          drop(d);
+          return;
         }
-      const diff = arms[1] - arms[0];
-      const low = diff > 0 ? 1 : 0,
-        post = pins.find((p) => p.side === low);
-      if (diff && post?.broken != null) {
-        s.fold = Math.sign(diff);
-        log(
-          (low ? "Right" : "Left") +
-            " folded. " +
-            arms[low] +
-            " outweighed " +
-            arms[1 - low] +
-            " with " +
-            post.id +
-            " gone.",
+        d.supports = ["B"];
+        d.load = weight;
+        run(d, x, 226, 0.48, "reserve");
+      }
+    } else if (l.type === "ramp") {
+      if (!s.route) {
+        log("No route to a dock.");
+        drop(d);
+      } else
+        run(
+          d,
+          s.route.x,
+          326,
+          s.route.duration,
+          values.Cart ? "cart" : "slide",
         );
-        b.lockRotations(false, true);
-        // The ratchet commits at first loss of support. The mass difference sets its initial speed.
-        s.drive = 2.1 + Math.abs(diff) * 0.34;
+    } else {
+      const i = d.i;
+      if (i === 2 && values.Jack && !s.jack)
+        log("C fired before 1.5s. The jack missed.");
+      if (i === 2 && s.jack) {
+        d.supports = [];
+        run(d, x, 176, 0.36, "jack");
+        s.jackLoad = (s.jackLoad || 0) + 9;
+        log("Jack took C. Total " + s.jackLoad + " / 24.");
+        return;
       }
-    }
-    if (s.fold) {
-      if (Math.abs(b.rotation()) >= 1.26) {
-        b.setAngvel(0, true);
-        b.lockRotations(true, true);
-        d.collider.setSensor(true);
-      } else b.setAngvel(s.fold * s.drive, true);
+      const raised = i === 1 && values.Wedge === "Lock";
+      const stroke = i === 2 ? 3 * n : 3;
+      run(
+        d,
+        x + (i === 1 && values.Wedge === "Split" ? 32 : 0),
+        y + stroke * 18 - (raised ? 12 : 0),
+        0.4 * (i === 2 ? n : 1),
+        "rail",
+      );
     }
   }
-  // A post supports all floors resting on it. An air gap isolates a falling group.
-  function stackStep() {
-    for (let i = 0; i < decks.length; i++) {
-      const d = decks[i],
-        p = pins[i],
-        lower = decks[i + 1];
-      if (!d.falling || s.lost) continue;
-      const b = d.body;
-      if (lower && lower.y - d.y <= 62) {
-        let receiver = lower;
-        while (receiver.on) receiver = receiver.on;
-        const post = pins[receiver.i],
-          bag = cushions[i],
-          soft = bag.set && bag.hit == null;
-        const incoming = d.load,
-          peak = receiver.load + incoming * (soft ? 1 : 4);
-        if (soft) bag.hit = s.tick;
-        d.falling = false;
-        d.on = lower;
-        for (let q = lower; q; q = q.on) q.load += incoming;
-        post.load = receiver.load;
-        if (post.broken == null) {
-          log(
-            post.id +
-              " took " +
-              (peak - incoming * (soft ? 1 : 4)) +
-              " + " +
-              incoming +
-              " × " +
-              (soft ? 1 : 4) +
-              " = " +
-              peak +
-              " (limit " +
-              post.limit +
-              "). " +
-              (peak > post.limit ? "It snapped." : "It held."),
-          );
-          if (peak > post.limit) {
-            breakPin(post, "overload");
-            receiver.body.setLinvel(
-              { x: 0, y: (b.linvel().y * incoming) / receiver.load },
-              true,
-            );
-          }
+  function arrive(d) {
+    const m = d.motion;
+    d.landed = s.tick + 1;
+    d.motion = null;
+    if (m.kind === "press") {
+      d.supports = l.min ? ["T", "B"] : ["B"];
+      const held = test("B", s.force);
+      if (!held || s.travel >= s.clear) {
+        log(
+          !held
+            ? "B broke. Limit " + posts.B.limit + "."
+            : "The hay stopped the stroke at " + fmt(s.clear) + ".",
+        );
+        drop(d);
+      } else if (s.speed > 3) {
+        log(
+          "B held. " + fmt(s.speed) + " units/s exceeded 3. Riders launched.",
+        );
+        for (const p of pips) {
+          p.cracked = true;
+          p.body.setBodyType(R.RigidBodyType.Dynamic, true);
+          p.body.setLinvel({ x: p.dx * 0.02, y: -6 }, true);
         }
-        // Feet keep a 60 px refuge between decks. The guides move as one after contact.
-        b.setEnabledTranslations(false, false, true);
-        b.setLinvel({ x: 0, y: 0 }, true);
-        b.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
-        for (const pip of pips) if (pip.row === i && !soft) pip.cracks = 2;
+        d.collider.setSensor(false);
+      } else
+        log(
+          "B held at " +
+            fmt(s.force) +
+            " / " +
+            posts.B.limit +
+            ". Speed " +
+            fmt(s.speed) +
+            " ≤ 3.",
+        );
+    } else if (m.kind === "reserve") {
+      const ok = test("B", d.load);
+      log(
+        "B took " +
+          d.load +
+          " / " +
+          posts.B.limit +
+          ". " +
+          (ok ? "Held." : "Snapped."),
+      );
+      if (!ok) drop(d);
+    } else if (m.kind === "slide" || m.kind === "cart") {
+      const { dock: id, mult } = s.route;
+      if (!id) {
+        log("The slope missed both docks.");
+        drop(d);
+        return;
       }
-    }
-    for (let i = decks.length - 1; i >= 0; i--) {
-      const d = decks[i];
-      if (d.on)
-        d.body.setNextKinematicTranslation({ x: 5, y: (d.on.y - 60) / 40 });
-      if (d.falling && i === 2 && d.y >= 410 && !s.lost) {
-        s.lost = true;
-        log("The base dropped into the hay.");
-        for (const q of decks)
-          if (!q.on) {
-            q.falling = true;
-            q.body.setEnabledTranslations(false, true, true);
+      if (posts[id].broken != null) {
+        log("The sled reached the cut dock " + id + ".");
+        drop(d);
+        return;
+      }
+      const soft = moves[id] === "Cushion",
+        force = 6 * (soft ? 1 : mult) + docks[id].base;
+      s.hit = soft ? s.tick : null;
+      d.supports = [id];
+      const ok = test(id, force);
+      log(
+        id +
+          " took 6 × " +
+          (soft ? 1 : mult) +
+          " + " +
+          docks[id].base +
+          " = " +
+          force +
+          " of " +
+          posts[id].limit +
+          ". " +
+          (ok ? "Held." : "Failed."),
+      );
+      if (!ok) drop(d);
+      else if (!soft) for (const p of pips) if (p.row === 0) p.cracks = 1;
+    } else if (m.kind === "rail") {
+      const input =
+        d.i === 0 ? [6, 0] : d.i === 1 ? [6 - s.shift, s.shift] : [0, 9];
+      d.supports = [];
+      for (const [j, id] of ["M", "N"].entries())
+        if (input[j]) {
+          if (j && values.Jack && d.landed >= 180 && s.jack) {
+            s.jackLoad = (s.jackLoad || 0) + input[j];
+            log("Jack caught B’s share. Total " + s.jackLoad + " / 24.");
+            continue;
           }
-        for (const q of decks) q.collider.setSensor(true);
-      }
+          d.supports.push(id);
+          const p = posts[id];
+          if (p.broken != null) {
+            log(d.id + " found no support at " + id + ".");
+            drop(d);
+            continue;
+          }
+          p.raw = (p.raw || 0) + input[j];
+          const force = p.raw / (j ? n : 1);
+          const ok = test(id, force);
+          const incoming = p.raw - input[j];
+          const sum = incoming ? incoming + " + " + input[j] : String(input[j]);
+          const expression = j && n > 1 ? "(" + sum + ") ÷ " + n : sum;
+          log(
+            d.id +
+              " → " +
+              id +
+              " · " +
+              expression +
+              (expression === fmt(force) ? "" : " = " + fmt(force)) +
+              " of " +
+              p.limit +
+              (ok ? "." : " · snapped."),
+          );
+          if (!ok) drop(d);
+        }
     }
   }
   function step() {
     if (s.done) return true;
     s.sounded = false;
-    for (const p of queue)
-      if (p.at === s.tick && p.broken == null) {
+    for (const p of pins)
+      if (s.tick === p.at) {
         p.fired = s.tick;
         s.sounded = true;
-        if (p.verb === "Brace") log(p.id + " resisted its charge.");
-        else breakPin(p, p.verb === "Sever" ? "sever" : "charge");
-        if (hinge) hingeStep();
+        if (moves[p.id] === "Brace")
+          log(p.id + " cut through its brace at " + seconds(s.tick) + ".");
+        if (posts[p.id]) {
+          log(p.id + " was cut.");
+          breakPost(p.id);
+        } else if (p.id === "D") {
+          s.released = true;
+          decks[0].load = 6;
+          log("D shed 12. 18 − 12 = 6.");
+        } else activate(decks.find((q) => q.id === p.id));
       }
-    if (hinge) hingeStep();
-    else stackStep();
-    world.step();
     for (const d of decks) {
-      d.a = d.body.rotation();
-      d.y = d.body.translation().y * 40;
+      if (d.fail != null) continue;
+      let x = d.x,
+        y = d.y;
+      if (d.motion) {
+        const m = d.motion,
+          u = Math.min(1, (s.tick - m.start + 1) / m.duration);
+        let h = u,
+          v = u;
+        if (m.kind === "cart") {
+          v = Math.min(1, u * 2);
+          h = Math.max(0, u * 2 - 1);
+        }
+        if (m.kind === "slide") {
+          h = v = u * u;
+        }
+        x = d.ox + (m.x - d.ox) * h;
+        y = d.oy + (m.y - d.oy) * v;
+        if (u === 1) {
+          // Pin the exact contact pose before switching to a dynamic body.
+          d.body.setTranslation({ x: x / 40, y: y / 40 }, true);
+          for (const p of pips)
+            if (p.row === d.i)
+              p.body.setTranslation(
+                { x: (x + p.dx) / 40, y: (y - 23) / 40 },
+                true,
+              );
+          landing = true;
+          arrive(d);
+          landing = false;
+        }
+      }
+      if (d.fail == null)
+        d.body.setNextKinematicTranslation({ x: x / 40, y: y / 40 });
+      for (const p of pips)
+        if (p.row === d.i && p.body.isKinematic())
+          p.body.setNextKinematicTranslation({
+            x: (x + p.dx) / 40,
+            y: (y - 23) / 40,
+          });
     }
-    for (const p of pips) {
-      const pos = p.body.translation(),
-        v = p.body.linvel();
-      p.x = pos.x * 40;
-      p.y = pos.y * 40;
-      p.speed = v.x * v.x + v.y * v.y;
-      if ((p.vy || 0) - v.y > 2.5) p.cracks = Math.min(3, (p.cracks || 0) + 1);
-      p.vy = v.y;
-      if (p.y >= 412 || s.lost || Math.abs(decks[0].a) > 1) p.cracked = true;
+    world.step();
+    for (const q of [...decks, ...pips]) {
+      const pos = q.body.translation();
+      q.x = pos.x * 40;
+      q.y = pos.y * 40;
+      if (q.row != null) {
+        const v = q.body.linvel();
+        q.speed = v.x * v.x + v.y * v.y;
+        if (
+          q.y >= 410 ||
+          (decks[q.row].fail != null && s.tick - decks[q.row].fail > 38)
+        )
+          q.cracked = true;
+      }
     }
     s.tick++;
-    if (s.tick >= queue.at(-1).at + 348) {
-      // No fluke saves from debris wedging a rider against the wall.
-      for (const p of pips) {
-        p.saved = !p.cracked;
-      }
+    if (
+      s.tick >=
+      pins.at(-1).at + ticks(Math.max(3.8, (s.duration || 0) + 2))
+    ) {
+      for (const p of pips) p.saved = !p.cracked;
       s.done = true;
     }
     return !!s.done;

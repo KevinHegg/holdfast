@@ -488,3 +488,76 @@ article p {
   width: 100%;
   font-size: 18px;
 }
+#timeline button {
+  min-width: 0;
+  font-size: 13px;
+}
+#timeline:has(:nth-child(5)) button {
+  font-size: 11px;
+}
+#verbs.many {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+#verbs.many button {
+  height: 34px;
+  font-size: 13px;
+  padding: 0 2px;
+}
+.tall #verbs.many button {
+  height: 44px;
+}
+#verbs button {
+  padding: 0 5px;
+}
+.choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 10px;
+  gap: 4px;
+  height: 51px;
+}
+.choice span {
+  font: 700 13px Nunito;
+}
+.choice.active {
+  background: #057973;
+  color: white;
+}
+#hint {
+  font-size: 13px;
+  line-height: 1.25;
+  min-height: 33px;
+}
+#verbs.many + #actions > *,
+#verbs.many + #actions #edits > * {
+  height: 42px;
+}
+article {
+  max-height: 96%;
+  overflow-y: auto;
+  touch-action: pan-y pinch-zoom;
+}
+#flock:has(:nth-child(6)) {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0;
+}
+#flock:has(:nth-child(6)) canvas {
+  width: 50px;
+  height: 43px;
+}
+#reason div {
+  display: grid;
+  grid-template-columns: 50px 1fr;
+  text-align: left;
+  gap: 4px;
+  padding: 3px 0;
+}
+#reason div + div {
+  border-top: 1px solid #c9a87677;
+}
+#reason b {
+  color: #086662;
+}

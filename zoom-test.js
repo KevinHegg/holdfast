@@ -33,7 +33,6 @@ try {
     await page.waitForTimeout(300);
     return page.evaluate(() => visualViewport.scale);
   }
-  await page.tap('[data-action="Brace"]');
   const scale = await pinch(true);
   console.log("Zoomed", scale);
   assert(scale > 1.5);

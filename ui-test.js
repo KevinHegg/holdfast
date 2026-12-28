@@ -1,16 +1,24 @@
 import { webkit, firefox } from "playwright";
 import assert from "node:assert/strict";
 const examples = [
-  [0, [], 0],
-  [0, ["Brace A"], 4],
-  [0, ["Counterweight L"], 4],
-  [1, ["Brace A"], 0],
-  [1, ["Delay A", "Brace B"], 5],
-  [2, ["Brace A", "Brace B"], 0],
-  [2, ["Cushion Z"], 6],
-  [2, ["Cushion U", "Cushion Z"], 9],
-  [2, ["Cushion U", "Brace B"], 9],
-  [2, ["Sever B", "Brace C"], 9],
+  [0, ["Lever L 1"], 4],
+  [1, ["Pulley P 2"], 4],
+  [2, ["Lever L 2", "Pulley P 3"], 4],
+  [3, ["Delay A", "Jack J"], 5],
+  [4, ["Ramp R 54", "Cushion N"], 4],
+  [5, ["Pulley P 3", "Wedge W Lock"], 6],
+  [5, ["Wedge W Split", "Jack J"], 6],
+  [3, ["Brace A", "Brace B"], 0],
+  [0, ["Lever L 2"], 0],
+  [4, ["Cart R Near", "Brace N"], 4],
+  [4, ["Ramp R 36", "Brace F"], 4],
+  [5, [], 0],
+  [0, ["Lever L 3", "Brace B"], 4],
+  [1, ["Pulley P 3"], 0],
+  [3, ["Sever D", "Brace B"], 5],
+  [5, ["Delay A", "Sever N"], 0],
+  [4, ["Ramp R 70"], 1],
+  [2, ["Pulley P 2", "Lever L 2"], 4],
 ];
 for (const engine of [webkit, firefox]) {
   const mobile = engine === webkit;
@@ -41,51 +49,55 @@ for (const engine of [webkit, firefox]) {
     await shot("help");
     await click("article button");
     await click('[data-id="A"]');
-    await click('[data-action="Brace"]');
+    await click('[data-move="Brace A"]');
     await click('[data-id="A"]');
+    await click('[data-move="Brace A"]');
     assert.equal(await p.locator("#edits button").count(), 0);
     for (const [j, [i, plan, score]] of examples.entries()) {
       await click("#levels");
       await click('[data-level="' + i + '"]');
+      if (j < 6) await shot(j + "empty");
       for (const a of plan) {
-        const [action, id] = a.split(" ");
-        await click('[data-action="' + action + '"]');
-        await click(
-          action === "Delay"
-            ? '[data-pin="' + id + '"]'
-            : '[data-id="' + id + '"]',
-        );
+        await click('[data-id="' + a.split(" ")[1] + '"]');
+        if (j === 0) await shot("inspect");
+        await click('[data-move="' + a + '"]');
       }
-      if (j === 4)
+      if (j === 15)
         assert.deepEqual(
           await p
             .locator("#timeline button")
-            .evaluateAll((bs) => bs.map((b) => b.dataset.pin)),
-          ["B", "C", "A"],
+            .evaluateAll((a) => a.map((q) => q.dataset.pin)),
+          ["N", "B", "A", "C"],
         );
-      await shot("plan" + j);
+      assert(
+        await p.evaluate(
+          () =>
+            document.querySelector("#release").getBoundingClientRect().bottom <=
+            innerHeight,
+        ),
+      );
+      await shot(j + "plan");
       await click("#release");
-      if (j === 4) await click("#speed");
+      if (j === 0) await click("#speed");
       else await click("#skip");
-      await p.waitForSelector("#next", { timeout: 12000 });
-      const label = await p.innerText("article h2");
-      assert.equal(parseInt(label), score, label);
+      await p.waitForSelector("#inspect", { timeout: 9000 });
+      assert.equal(parseInt(await p.textContent("article h2")), score);
+      if (j === 5) await shot("score");
       await click("#inspect");
-      await shot("after" + j);
+      await shot(j + "end");
       await click("#results");
       await click("#retry");
-      for (const a of plan)
-        assert(await p.locator('[aria-label="Remove ' + a + '"]').isVisible());
+      assert.equal(await p.locator("#edits button").count(), plan.length);
       if (plan.length) await click("#edits button:first-child");
-      assert.equal(
-        await p.locator("#edits button").count(),
-        Math.max(0, plan.length - 1),
-      );
-      console.log(engine.name(), j, label);
+      console.log(engine.name(), j, score);
     }
-    await p.setViewportSize({ width: 375, height: 667 });
     await click("#reset");
-    await shot("short");
+    assert.equal(await p.locator("#edits button").count(), 0);
+    await click('[data-pin="L"]');
+    await click('[data-move="Lever L 2"]');
+    await click('[data-id="L"]');
+    await click('[data-move="Lever L 3"]');
+    assert.equal(await p.locator("#edits button").count(), 1);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

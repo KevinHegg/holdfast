@@ -1,22 +1,26 @@
-# Holdfast · Edit the implosion
+# Holdfast · Simple machines
 
-[Play the three-level test](https://kevinhegg.github.io/holdfast/) · [Simulation report with spoilers](REPORT.md)
+[Play Holdfast](https://kevinhegg.github.io/holdfast/) · [Engineering report and solutions](REPORT.md)
 
-The charges are wired. The Pips are still inside. Time stays frozen until you press the plunger. What will move first, and what will carry its weight?
+The charges are wired and the Pips are still inside. Trace the load, choose up to two edits and press the plunger. The first two levels are tutorials. Levels 3–6 need both changes.
 
-- Tap a change and a target in either order. Red charges also appear in the firing strip. Counterweight acts on a whole side of a deck. Cushion acts on a whole landing.
-- Tap an edited target again or use its × button to undo it. Choose another change first to replace the edit on a target. You can fire with zero, one or two changes.
-- View board dismisses the score. Show results reopens it. Retry keeps the plan. The circular arrow clears it.
-- Pinch to zoom or tap Fit game while zoomed. No dragging or rotation is needed.
+- Tap the diagram, a part name or a time on the strip. The inspector compares settings with your other change in place.
+- Tap an installed setting again to remove it, or tap its teal chip. Pick a different setting to replace it. A braced pin still gets cut.
+- The frozen diagram shows projected loads against limits. The live board shows measured loads as decks land. The results show the sequence with arithmetic.
+- Retry keeps the plan. The circular arrow clears it. View board dismisses the results. Pinch normally or use Fit game while zoomed.
 
-## Local development
+## Run and verify
 
-Use Node 22.12+ and npm. Run `npm ci` and `npm run dev`. For a static release run `npm run build` and copy dist/index.html to docs/index.html. Keep docs/.nojekyll. The HTML contains Phaser 3, Rapier 2D deterministic WASM, local fonts, generated artwork and license notices.
+Use Node 22.12+ and npm. Run `npm ci` followed by `npm run dev`. Build with `npm run build`. Copy `dist/index.html` to `docs/index.html` and keep `docs/.nojekyll` for GitHub Pages. The single file includes Phaser, deterministic Rapier 2D WASM, fonts and notices.
 
-- `npm run verify` simulates every legal plan to completion and prints totals and winning plans.
-- `npm test` compares all replay traces with the input order reversed.
-- `npx playwright install --with-deps firefox webkit chromium` installs the browser test engines.
-- `npm run test:engines` compares Firefox and WebKit traces to Node.
-- `npm run test:ui` builds and runs touch and mouse tests. After building, `npm run test:zoom` exercises Chromium pinch and Fit game. CHROME_PATH optionally selects a local Chromium executable.
+- `npm run verify` exhausts all legal plans and checks rescue thresholds, final poses and legacy timing regressions.
+- `npm test` compares complete traces in both edit orders.
+- Install Playwright Firefox and WebKit for `npm run test:engines` and `npm run test:ui`. Set CHROME_PATH to a Chromium executable to add it to the trace comparison.
+- `npm run test:zoom` uses Playwright Chromium or CHROME_PATH against a built copy.
 
-The three diagrams and legal edits live in levels.js. sim.js owns the structural transitions and Rapier world. art.js draws the board and original shell chicks. main.js owns the firing strip, editing, playback and results. The two diagram types use deliberately constrained mechanics. This is a test of reasoning, not a general structural solver.
+## Project map
+
+- `levels.js` declares level data, part targets, discrete settings, route geometry and valid combinations.
+- `sim.js` builds the preview and advances the guided mechanisms and Rapier bodies.
+- `art.js` draws the scene and original Pips. `main.js` handles Phaser playback, editing, the timeline and results.
+- `tests/legacy` contains the previous pivot model with charge immunity removed. It is only used by the verification command.

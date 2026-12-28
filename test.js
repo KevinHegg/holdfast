@@ -14,7 +14,7 @@ for (let i = 0; i < runs.length; i++) {
 console.log(runs.length, "replays", ticks, "ticks match in reverse order");
 if (process.argv.includes("--browser")) {
   const { build } = await import("esbuild");
-  const { firefox, webkit } = await import("playwright");
+  const { firefox, webkit, chromium } = await import("playwright");
   const bundle = await build({
     entryPoints: ["replay.js"],
     bundle: true,
@@ -22,9 +22,14 @@ if (process.argv.includes("--browser")) {
     globalName: "suite",
     write: false,
   });
-  for (const engine of [firefox, webkit]) {
+  for (const engine of [
+    firefox,
+    webkit,
+    ...(process.env.CHROME_PATH ? [chromium] : []),
+  ]) {
     const browser = await engine.launch({
-      executablePath: engine.executablePath(),
+      executablePath:
+        engine === chromium ? process.env.CHROME_PATH : engine.executablePath(),
     });
     try {
       const page = await browser.newPage();
