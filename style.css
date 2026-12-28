@@ -1,6 +1,6 @@
 * {
   box-sizing: border-box;
-  touch-action: none;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -483,4 +483,59 @@ article p {
 }
 article .primary {
   font-size: 18px;
+}
+/* Leave pinch zoom to the browser, including over Phaser's inline styles. */
+#scene,
+#scene canvas,
+#tray,
+#tray * {
+  touch-action: pinch-zoom !important;
+}
+#fit {
+  position: absolute;
+  z-index: 10;
+  transform-origin: top left;
+  background: #164e49;
+  color: white;
+  height: 40px;
+  padding: 0 14px;
+}
+#actions {
+  display: flex;
+  gap: 10px;
+}
+#undo {
+  flex: 0 0 92px;
+  font-size: 17px;
+}
+#release {
+  flex: 1;
+  font-size: 20px;
+}
+#instruction.slots {
+  gap: 9px;
+  height: 40px;
+}
+.slots button {
+  height: 39px;
+  background: #d7f4e5;
+  color: #225753;
+  border-color: #73b6a1;
+  box-shadow: 0 2px #73b6a1;
+  font-size: 16px;
+  flex: 1;
+}
+.slots span {
+  flex: 1;
+}
+footer {
+  gap: 9px;
+  padding: 9px 15px 14px;
+}
+#tray button.placed {
+  background: #deeee2;
+  border-color: #43836f;
+}
+#confirm:disabled {
+  font-size: 15px;
 }

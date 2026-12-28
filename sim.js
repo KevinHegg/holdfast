@@ -330,7 +330,7 @@ export function simulation(l, plan = []) {
           const q = decks[n.d],
             pos = q.c.translation();
           q.body.addForceAtPoint(
-            { x: 0, y: -16 },
+            { x: 0, y: -12 },
             { x: pos.x + (n.x - q.ox) / 40, y: pos.y },
             true,
           );

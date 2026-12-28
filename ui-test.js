@@ -36,6 +36,24 @@ for (const engine of [webkit, firefox]) {
       }
     }
     await shot("first");
+    await click('[data-key="Airbag"]');
+    await tap(marker(build(levels[0]).points[0]));
+    await click('[aria-label="Remove Airbag"]');
+    await click("#undo");
+    await tap({ x: 34, y: 301 });
+    await click("#remove");
+    await click("#levels");
+    await click('[data-level="1"]');
+    await click('[data-key="Balloons"]');
+    const eye = build(levels[1]).mounts[0];
+    await tap(eye);
+    await tap(eye);
+    await tap({ x: eye.x + 13, y: eye.y - 57 });
+    await click("#remove");
+    await click("#undo");
+    await click('[aria-label="Remove Balloons"]');
+    await click("#levels");
+    await click('[data-level="0"]');
     await click("#help");
     await click("article button");
     await click("#levels");
@@ -58,8 +76,9 @@ for (const engine of [webkit, firefox]) {
               await click("#options button:last-child");
             if (!j) await shot("pop" + i);
           }
-          await click("#confirm");
+          if (["Spring", "Pop"].includes(k)) await click("#confirm");
         }
+        if (!j && i === 0) await shot("slots");
         await click("#release");
         if (i === 0 && !j) await click("#speed");
         else await click("#skip");
@@ -74,6 +93,10 @@ for (const engine of [webkit, firefox]) {
         await click("#inspect");
         await click("#results");
         await click(j === list.length - 1 ? "#next" : "#retry");
+        if (j !== list.length - 1) {
+          assert(await p.isEnabled("#release"));
+          await click("#reset");
+        }
       }
     }
     await p.setViewportSize({ width: 375, height: 667 });

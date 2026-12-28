@@ -9,7 +9,8 @@
     "test:engines": "node test.js --browser",
     "test:ui": "npm run build && node ui-test.js",
     "verify": "node verify.js",
-    "chains": "node chain.js"
+    "chains": "node chain.js",
+    "test:zoom": "node zoom-test.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

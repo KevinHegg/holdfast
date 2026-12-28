@@ -456,7 +456,7 @@ function stress(scene) {
     for (const z of scene.gear || [])
       for (const n of [z.m, z.second])
         if (n?.d === d.i)
-          d.load += z.k === "Bags" ? 1.55 : z.k === "Balloons" ? -1 : 0;
+          d.load += z.k === "Bags" ? 1.55 : z.k === "Balloons" ? -0.75 : 0;
     if (d.prev != null) {
       const top = scene.decks[d.prev];
       if (
@@ -771,7 +771,7 @@ export function paint(ctx, bg, scene, time, targets = [], picked = []) {
   for (const target of targets) {
     const m = marker(target),
       used = picked.includes(target);
-    const r = 11 + Math.sin(time * 5);
+    const r = 13 + Math.sin(time * 5);
     oval(m.x, m.y, r + 3, r + 3, "#fffbd2ab");
     oval(m.x, m.y, r, r, used ? "#23564f" : aqua, "white", 2);
     text(m.x, m.y + 4, used ? "✓" : "+", cream, 15);

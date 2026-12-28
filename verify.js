@@ -25,10 +25,12 @@ for (const [i, l] of levels.entries()) {
   const groups = l.hand.map((k) => [...moves(l, k)]);
   const all = groups.flat();
   const empty = score(l, []);
-  let best = -1,
+  let balloon = -1,
+    best = -1,
     witness;
   for (const p of all) {
     const v = score(l, [p]);
+    if (p[0] === "Balloons") balloon = Math.max(v, balloon);
     if (v > best) {
       best = v;
       witness = p;
@@ -36,7 +38,7 @@ for (const [i, l] of levels.entries()) {
   }
   console.log(
     i + 1,
-    JSON.stringify({ n, empty, best, witness, singles: all.length }),
+    JSON.stringify({ n, empty, best, balloon, witness, singles: all.length }),
   );
   assert(empty * 3 <= n && best < n);
   const pairs = new Set();

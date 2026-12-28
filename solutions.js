@@ -5,7 +5,7 @@ export const plans = [
       ["Damper", 1],
     ],
     [
-      ["Balloons", 0, 0],
+      ["Rope", 0, 0],
       ["Airbag", 1],
     ],
   ],
@@ -25,8 +25,8 @@ export const plans = [
       ["Damper", 0],
     ],
     [
-      ["Balloons", 4, 4],
-      ["Spring", 0, 0],
+      ["Rope", 0, 0],
+      ["Spring", 1, 0],
     ],
   ],
   [
@@ -45,7 +45,7 @@ export const plans = [
       ["Airbag", 1],
     ],
     [
-      ["Balloons", 0, 0],
+      ["Rope", 0, 0],
       ["Damper", 1],
     ],
     [
@@ -59,7 +59,7 @@ export const plans = [
       ["Bags", 1, 4],
     ],
     [
-      ["Balloons", 0, 5],
+      ["Bags", 1, 4],
       ["Damper", 1],
     ],
   ],

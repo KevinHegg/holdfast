@@ -11,17 +11,63 @@ const $ = (s) => document.querySelector(s),
   tray = $("#tray"),
   panel = $("aside"),
   article = $("article");
+const viewport = window.visualViewport,
+  fit = $("#fit");
+let fitted = false;
 function resize() {
+  const zoom = viewport?.scale || 1;
+  if (zoom < 1.015) fitted = false;
+  fit.hidden = zoom < 1.015 || fitted;
+  const left = viewport?.pageLeft || 0,
+    top = viewport?.pageTop || 0;
+  fit.style.transform =
+    "translate(" +
+    (left + 8 / zoom) +
+    "px," +
+    (top + 8 / zoom) +
+    "px) scale(" +
+    1 / zoom +
+    ")";
+  fit.style.left = fit.style.top = "0";
+  const innerWidth = fitted ? viewport.width : window.innerWidth;
+  const innerHeight = fitted ? viewport.height : window.innerHeight;
   const scale = Math.min(innerWidth / 400, innerHeight / 760);
   const spare = Math.max(0, Math.min(88, innerHeight / scale - 760));
   main.style.setProperty("--extra", spare + "px");
   main.classList.toggle("tall", spare >= 52);
   main.style.transform = "scale(" + scale + ")";
   main.style.position = "absolute";
-  main.style.top = (innerHeight - 760 - spare) / 2 + "px";
-  main.style.left = (innerWidth - 400) / 2 + "px";
+  main.style.top = (fitted ? top : 0) + (innerHeight - 760 - spare) / 2 + "px";
+  main.style.left = (fitted ? left : 0) + (innerWidth - 400) / 2 + "px";
 }
 window.addEventListener("resize", resize);
+viewport?.addEventListener("scroll", resize);
+viewport?.addEventListener("resize", () => {
+  fitted = false;
+  resize();
+});
+fit.onclick = () => {
+  fitted = true;
+  resize();
+};
+const historyStack = [];
+function change(next) {
+  historyStack.push(plan);
+  plan = next;
+  draft = drag = null;
+  ui();
+}
+$("#undo").onclick = () => {
+  if (historyStack.length) {
+    plan = historyStack.pop();
+    draft = drag = null;
+    ui();
+  }
+};
+function removeTool(k) {
+  change(plan.filter((p) => p[0] !== k));
+}
+
 resize();
 let index = 0,
   level,
@@ -68,6 +114,7 @@ function reset(i = index) {
   level = levels[i];
   sceneData = build(level);
   plan = [];
+  historyStack.length = 0;
   draft = drag = null;
   sim?.world.free();
   sim = null;
@@ -95,8 +142,9 @@ function reset(i = index) {
     tray.append(b);
     b.onpointerdown = (e) => {
       if (b.disabled || !e.isPrimary) return;
+      const prev = draft;
       start(k);
-      begin(e);
+      begin(e, prev);
     };
     b.onclick = (e) => {
       if (!e.detail) start(k);
@@ -150,6 +198,35 @@ function ui() {
           : "Implosion armed · " +
             sceneData.pips.length +
             " Pips inside · two props";
+  const row = $("#instruction");
+  const slots = !sim && !draft && plan.length > 0;
+  row.classList.toggle("slots", slots);
+  if (slots) {
+    row.replaceChildren();
+    for (const [name] of plan) {
+      const b = document.createElement("button");
+      b.textContent = "×  " + name;
+      b.setAttribute("aria-label", "Remove " + name);
+      b.onclick = () => removeTool(name);
+      row.append(b);
+    }
+    if (!enough) {
+      const label = document.createElement("span");
+      label.textContent = "Pick one more";
+      row.append(label);
+    }
+  }
+  $("#undo").hidden = !historyStack.length;
+  const manual = k === "Pop" || k === "Spring";
+  $("#confirm").hidden = !manual && !plan.some((p) => p[0] === k);
+  $("#confirm").textContent = manual ? "Set ✓" : "Done";
+  if (draft && !manual && !complete && !two(k))
+    row.textContent = tools[k][0] + " · Tap + to place";
+  if (k === "Pop" || k === "Spring")
+    row.textContent = complete
+      ? "Adjust, then tap Set"
+      : "Choose a mount and adjust below";
+
   $("#lesson").textContent = done
     ? "View the score to retry or advance."
     : sim
@@ -158,6 +235,10 @@ function ui() {
         ? tools[k][1]
         : lesson();
   $("#hint").textContent = sim ? "" : k ? tools[k][1] : lesson();
+  if (slots) {
+    const tip = "Tap a tool to move it or × to remove it.";
+    $("#lesson").textContent = $("#hint").textContent = tip;
+  }
   $("#options").hidden = !draft;
   $("#options").replaceChildren();
   if (draft) {
@@ -189,7 +270,8 @@ function ui() {
         ["↖ Left", "↑ Up", "↗ Right"][draft[2] + 1],
         () => (draft[2] = draft[2] === 1 ? -1 : draft[2] + 1),
       );
-    else if (two(k)) opt("Reset", () => (draft = [k]));
+    else if (two(k) && draft[1] != null)
+      opt(draft[2] != null ? "Reposition" : "Back", () => (draft = [k]));
   }
 }
 function start(k) {
@@ -221,60 +303,134 @@ function near(a, x, y, limit) {
 }
 function aim(x, y) {
   const k = mode(),
-    m = near(targets(), x, y, 60);
-  if (!m) return;
+    m = near(targets(), x, y, 48);
+  if (!m) return false;
   const nodes = choices(sceneData, k);
   if (two(k) && draft[1] != null && draft[2] == null)
     draft[2] = (k === "Rope" ? sceneData.hooks : nodes).indexOf(m);
   else if (two(k)) draft = [k, nodes.indexOf(m)];
   else draft[1] = nodes.indexOf(m);
-  ui();
+  return true;
 }
-function begin(e) {
-  drag = { id: e.pointerId, base: [...draft] };
+// Hit-test the drawn prop as well as its mounting point.
+function toolAt(x, y) {
+  let picked,
+    dist = 29;
+  for (const { k, m, d, second } of rig(sceneData, plan)) {
+    const hit = (a, b) => {
+      const delta = Math.hypot(x - a, y - b);
+      if (delta < dist) {
+        picked = k;
+        dist = delta;
+      }
+    };
+    const spot = marker(m);
+    hit(spot.x, spot.y);
+    if (second && two(k)) hit(second.x, second.y);
+    if (k === "Balloons")
+      for (const n of [m, second]) hit(n.x, Math.max(69, n.y - 57));
+    if (k === "Rope")
+      for (let i = 1; i < 10; i++)
+        hit(
+          m.x + ((second.x - m.x) * i) / 10,
+          m.y + ((second.y - m.y) * i) / 10,
+        );
+    if (m.landing)
+      for (const sign of [-1, 1]) {
+        const left = d.x + sign * (d.w / 2 - 7),
+          bottom = sceneData.decks[d.next].y - 14;
+        hit(left, bottom);
+        if (k === "Damper")
+          for (let y = d.y + 50; y < bottom; y += 16) hit(left, y);
+      }
+    if (k === "Pop") {
+      const dir = m.x > 308 || m.x === 300 ? -1 : 1;
+      const u = m.x + dir * (d.guide ? 49 : 18),
+        v =
+          m.y +
+          (m.what === "weight" ? (m.x < 50 ? -75 : -44) : d.guide ? 19 : 48);
+      hit(u, v);
+      hit(u + dir * 34, v);
+    }
+  }
+  return picked;
+}
+function begin(e, prev) {
+  drag = { id: e.pointerId, base: [...draft], prev };
   e.currentTarget.setPointerCapture(e.pointerId);
+}
+function preview(e) {
+  const [x, y] = coords(e);
+  draft = [...drag.base];
+  drag.hit = false;
+  if (y >= 0 && y <= 455 && x >= 0 && x <= 400) drag.hit = aim(x, y);
+  ui();
 }
 scene.onpointerdown = (e) => {
   if (sim || !e.isPrimary) return;
-  const [x, y] = coords(e);
+  const prev = draft;
   if (!draft) {
-    const p = plan.find(([k, a, b]) => {
-      const nodes = choices(sceneData, k);
-      return near(
-        [
-          nodes[a],
-          two(k) && (k === "Rope" ? sceneData.hooks[b] : nodes[b]),
-        ].filter(Boolean),
-        x,
-        y,
-        29,
-      );
-    });
-    if (p) start(p[0]);
-    return;
+    const k = toolAt(...coords(e));
+    if (!k) return;
+    start(k);
+    begin(e, prev);
+    drag.opened = true;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  } else {
+    begin(e, prev);
+    preview(e);
   }
-  begin(e);
-  aim(x, y);
 };
 window.onpointermove = (e) => {
-  if (!drag || !draft || e.pointerId !== drag.id) return;
-  const [x, y] = coords(e);
-  if (y < 0 || y > 455) return;
-  draft = [...drag.base];
-  aim(x, y);
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drag.opened && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 9)
+    return;
+  drag.opened = false;
+  preview(e);
 };
-window.onpointerup = window.onpointercancel = (e) => {
-  if (drag?.id === e.pointerId) drag = null;
+function abort() {
+  if (!drag) return;
+  draft = drag.prev;
+  drag = null;
+  ui();
+}
+window.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!e.isPrimary) abort();
+  },
+  true,
+);
+window.onpointercancel = abort;
+window.onpointerup = (e) => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const { hit } = drag;
+  drag = null;
+  if (
+    hit &&
+    !["Pop", "Spring"].includes(mode()) &&
+    draft[1] != null &&
+    (!two(mode()) || draft[2] != null)
+  )
+    change(placed());
 };
 $("#confirm").onclick = () => {
-  plan = placed();
-  draft = null;
-  ui();
+  if (
+    JSON.stringify(plan.find((p) => p[0] === mode())) === JSON.stringify(draft)
+  ) {
+    draft = null;
+    ui();
+    return;
+  }
+  change(placed());
 };
 $("#remove").onclick = () => {
-  plan = plan.filter((p) => p[0] !== mode());
-  draft = null;
-  ui();
+  if (plan.some((p) => p[0] === mode())) removeTool(mode());
+  else {
+    draft = null;
+    ui();
+  }
 };
 function snip(party = false) {
   if (!audio || audio.state !== "running" || skip) return;
@@ -340,7 +496,7 @@ $("#results").onclick = () => result();
 $("#help").onclick = () => {
   panel.hidden = false;
   article.innerHTML =
-    '<small>RESCUE ENGINEER</small><h2>Read the load path</h2><p>You’re the rescue engineer. The firing sequence is frozen until you press the plunger. Red charges cut on their timers. Hot wood carries more weight. Unwired joints can snap when a falling deck hits.</p><p>Guided floors telescope. Cushion their impact. Hinged decks turn around gold pins. Shift their balance or catch an end.</p><p>Tap a tool, then a teal mount. Set two tools before firing. Tap twice to stack bags or balloons. For a rope, choose a beam and a high hook. Tap a placed tool to edit it.</p><p>The teal Pop cuts a joint or shoves in a cone. Tap its mode, arrow and time to change them. Protect every shell from hard stops and hay.</p><button class="primary">Back to rescue</button>';
+    '<small>RESCUE ENGINEER</small><h2>Read the load path</h2><p>You’re the rescue engineer. The firing sequence is frozen until you press the plunger. Red charges cut on their timers. Hot wood carries more weight. Unwired joints can snap when a falling deck hits.</p><p>Guided floors telescope. Cushion their impact. Hinged decks turn around gold pins. Shift their balance or catch an end.</p><p>Tap a tool, then a teal mount. Placement is automatic except for Pop and Spring. Tap Set for those. Tap twice to stack bags or balloons. For a rope, choose a beam and a high hook. Tap a tool to edit it or × to remove it.</p><p>The teal Pop cuts a joint or shoves in a cone. Tap its mode, arrow and time to change them. Protect every shell from hard stops and hay.</p><button class="primary">Back to rescue</button>';
   $("article button").onclick = () => (panel.hidden = true);
 };
 function result() {
@@ -362,7 +518,7 @@ function result() {
     level.name.toUpperCase() +
     "</small><h2>" +
     score +
-    '</h2><div id="flock"></div><div id="shareline"></div><div class="pair"><button id="inspect">View board</button><button id="copy">Copy result</button></div><button id="retry">↻ Retry</button><button class="primary" id="next">' +
+    '</h2><div id="flock"></div><div id="shareline"></div><div class="pair"><button id="inspect">View board</button><button id="copy">Copy result</button></div><button id="retry">↻ Retry with these props</button><button class="primary" id="next">' +
     (index === levels.length - 1 ? "Play again" : "Next level →") +
     "</button>";
   sim.pips.forEach((p, i) => {
@@ -388,7 +544,12 @@ function result() {
     }
   };
   $("#inspect").onclick = () => (panel.hidden = true);
-  $("#retry").onclick = () => reset();
+  $("#retry").onclick = () => {
+    const last = plan;
+    reset();
+    plan = last;
+    ui();
+  };
   $("#next").onclick = () => reset((index + 1) % levels.length);
 }
 class Holdfast extends Phaser.Scene {
